@@ -20,7 +20,7 @@ import numpy as np
 
 
 # ------------- CONFIG ---------------- #
-ROBOT_RADIUS = 20   # Inflation radius to ensure collision-free path
+ROBOT_RADIUS = 70   # Inflation radius to ensure collision-free path
 LABEL_START = "S"
 LABEL_GOAL = "Z"
 # ------------------------------------- #
@@ -172,7 +172,8 @@ def draw(obstacles, inflated, edges, path):
         plt.scatter(p[0],p[1],c='red',s=4)
 
     # Draw start position as green circle
-    plt.scatter(start[0],start[1], c='green', s=500, label='Robot')
+    circle = plt.Circle(start, ROBOT_RADIUS , fill=1, color="green", linewidth=1)
+    plt.gca().add_patch(circle)
 
     # Compute heading direction arrow using stored heading angle
     theta = math.radians(heading)
@@ -180,12 +181,12 @@ def draw(obstacles, inflated, edges, path):
     dy = math.sin(theta) * ROBOT_RADIUS
 
     plt.quiver(start[0], start[1], dx, dy, angles='xy', scale_units='xy', scale=1, 
-            color='red', width=0.008)
+            color='red', width=0.0031)
 
     plt.text(start[0]+20 ,start[1]+0.05,'Robot',fontsize=12,fontweight='bold')
 
     # Visualize the goal with a filled blue marker
-    circle = plt.Circle(path[-1], ROBOT_RADIUS -5 , fill=1, color="blue", linewidth=1)
+    circle = plt.Circle(path[-1], 30 , fill=1, color="blue", linewidth=1)
     plt.gca().add_patch(circle)
     plt.text(path[-1][0]+ROBOT_RADIUS, path[-1][1], 'Goal',fontsize=12,fontweight='bold')
 
