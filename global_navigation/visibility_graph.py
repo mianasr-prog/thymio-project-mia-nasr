@@ -1,0 +1,124 @@
+from shapely.geometry import Polygon, LineString
+import matplotlib.pyplot as plt
+import heapq, math, numpy as np
+
+
+class PathPlanner:
+
+    def __init__(self, obstacles_raw, start, goal, heading, robot_radius=70):
+        self.obstacles_raw = obstacles_raw
+        self.start = start
+        self.goal = goal
+        self.heading = heading
+        self.robot_radius = robot_radius
+
+        self.obstacles = [Polygon(o) for o in obstacles_raw]
+        self.inflated = [Polygon(o).buffer(robot_radius) for o in obstacles_raw]
+
+        inflated_coords = []
+        for poly in self.inflated:
+            inflated_coords.extend(list(poly.exterior.coords)[:-1])
+
+        self.points = [start] + inflated_coords + [goal]
+
+
+    @staticmethod
+    def dist(a,b):
+        return math.dist(a,b)
+
+
+    @staticmethod
+    def visible(a, b, walls):
+        seg = LineString([a,b])
+        return not any(seg.crosses(w) or seg.within(w) for w in walls)
+
+
+    def build_visibility(self):
+        graph = {i: [] for i in range(len(self.points))}
+        edges = []
+
+        for i in range(len(self.points)):
+            for j in range(i+1, len(self.points)):
+                if self.visible(self.points[i], self.points[j], self.inflated):
+                    d = self.dist(self.points[i], self.points[j])
+                    graph[i].append((j, d))
+                    graph[j].append((i, d))
+                    edges.append((i,j,d))
+        return graph, edges
+
+
+    def astar(self, graph):
+        start, goal = 0, len(self.points)-1
+        pq = [(0,start)]
+        cost = {start:0}
+        parent = {start:None}
+
+        while pq:
+            _,cur = heapq.heappop(pq)
+            if cur == goal: break
+        
+            for nxt,w in graph[cur]:
+                new_cost = cost[cur] + w
+                if nxt not in cost or new_cost < cost[nxt]:
+                    cost[nxt] = new_cost
+                    heapq.heappush(pq, (new_cost + self.dist(self.points[nxt], self.points[goal]), nxt))
+                    parent[nxt] = cur
+
+        path, node = [], goal
+        while node is not None:
+            path.append(self.points[node])
+            node = parent[node]
+
+        return path[::-1]
+
+
+    @staticmethod
+    def relative_path(path):
+        return [(path[i+1][0]-path[i][0], path[i+1][1]-path[i][1]) for i in range(len(path)-1)]
+
+
+    def draw(self, edges, path):
+        plt.figure(figsize=(20,12))
+
+        for poly in self.obstacles:
+            x,y = poly.exterior.xy
+            plt.fill(x,y,'k')
+
+        for poly in self.inflated:
+            x,y = poly.exterior.xy
+            plt.plot(x,y,'gray',linestyle="--")
+
+        px,py = zip(*path)
+        plt.plot(px,py,'orange',linewidth=2)
+
+        theta = math.radians(self.heading)
+        dx, dy = math.cos(theta)*self.robot_radius, math.sin(theta)*self.robot_radius
+        plt.quiver(self.start[0], self.start[1], dx, dy, angles='xy', scale_units='xy', scale=1,
+                   color='red', width=0.0031)
+
+        plt.scatter(*self.goal, color='blue', s=200)
+        plt.text(self.goal[0]+50,self.goal[1],'Goal',fontsize=12,fontweight='bold')
+
+        plt.axis('equal')
+        plt.grid(True)
+        plt.show()
+
+
+
+# ---------------------- DEMO ---------------------- #
+
+if __name__ == "__main__":
+    obstacles_raw = [...]  # ← keep your obstacle list here
+
+    planner = PathPlanner(
+        obstacles_raw,
+        start=(2250,100),
+        goal=(162,1189),
+        heading=-141.25
+    )
+
+    graph, edges = planner.build_visibility()
+    path = planner.astar(graph)
+    path_rel = planner.relative_path(path)
+
+    planner.draw(edges, path)
