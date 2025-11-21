@@ -2,17 +2,11 @@ import cv2
 import numpy as np
 
 class Vision:
-    def __init__(self):
+    def __init__(self, world_points):
         self.robot_id = 10
 
         # World coordinates of arena corners
-        # TODO update these when arena is defined
-        self.world_points = {
-            0: (0, 0),
-            1: (1926, 0),
-            2: (1916, 1000),
-            3: (0, 1000)
-        }
+        self.world_points = world_points
 
         # Prepare ArUco detector
         aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
@@ -27,6 +21,7 @@ class Vision:
         print("Initializing vision…")
         self.H = None
         self._initialize_homography()   # compute H when markers are detected
+        self._initialize_color()
 
         self.obstacles = []  # placeholder structure
         self.goal = []
@@ -86,6 +81,8 @@ class Vision:
             if cv2.waitKey(1) & 0xFF == ord('q'):
                 exit()
 
+    def _initialize_color(self):
+        pass
 
     # ---------------------------------------------------------
     # UTILS
@@ -171,3 +168,5 @@ class Vision:
         h = 0 # placeholder heading
 
         return wx, wy, h
+
+

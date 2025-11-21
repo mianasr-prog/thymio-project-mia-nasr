@@ -3,7 +3,16 @@ from global_navigation.visibility_graph import PathPlanner
 
 class Main:
     def __init__(self):
-        self.vision = Vision()
+
+        # TODO update these when arena is defined
+        self.world_points = {
+            0: (0, 0),
+            1: (1926, 0),
+            2: (1916, 1000),
+            3: (0, 1000)
+        }
+
+        self.vision = Vision(self.world_points)
         self.obstacles_coord = self.vision.obstacle_detection()
         self.goal_coord = self.vision.goal_detection()
         self.robot_coord = self.vision.detect_robot()
