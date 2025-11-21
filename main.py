@@ -6,12 +6,13 @@ class Main:
         self.vision = Vision()
         self.obstacles_coord = self.vision.obstacle_detection()
         self.goal_coord = self.vision.goal_detection()
+        self.robot_coord = self.vision.detect_robot()
         self.planner = PathPlanner(self.obstacles_coord,start=(2250,100),
         goal=(162,1189))
 
     def run(self):
         while True:
-            robot_coord = self.vision.detect_robot()
+            self.robot_coord = self.vision.detect_robot()
 
 if __name__ == "__main__":
     app = Main()
