@@ -1,6 +1,9 @@
 from vision import Vision
 from global_navigation.visibility_graph import PathPlanner
+from local_navigation.local_nav import LocalNavigator
 from tdmclient import ClientAsync, aw
+
+import asyncio
 
 
 
@@ -40,8 +43,10 @@ class Main:
         self.path = self.planner.astar(self.graph)
         self.path_rel = self.planner.relative_path(self.path)
 
+        self.local_nav = LocalNavigator()
+
     async def connect_robot(self):
-        """Connexion au robot Thymio via TDMclient."""
+        """Connnection of the robot via TDMclient."""
         print("Connecting to robot...")
 
         self.client = ClientAsync()
@@ -61,15 +66,26 @@ class Main:
 
         return True
 
-    async def run(self):
-        """main loop with async"""
-        #while True:
-            #self.robot_coord = self.vision.detect_robot()
-        ok = await self.connect_robot()
-        if not ok:
-            return
-        print("Starting navigation loop...")
 
+
+    async def run(self):
+            """Boucle principale de navigation."""
+            ok = await self.connect_robot()
+            if not ok:
+                return
+            print("Starting navigation loop...")
+
+            i = 0
+            while True:
+                # appeler la navigation locale vers le vecteur courant
+                spLeft, spRight = await self.local_nav.compute(self.node, self.path_rel[i])
+                
+                await self.node.set_variables({
+                    "motor.left.target": [int(spLeft)],
+                    "motor.right.target": [int(spRight)]
+                })
+                i = min(i + 1, len(self.path_rel) - 1) # until the end of the path
+                await asyncio.sleep(0.01) #justify?
 
 if __name__ == "__main__":
     app = Main()
