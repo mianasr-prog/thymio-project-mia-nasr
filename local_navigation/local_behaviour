@@ -1,0 +1,35 @@
+# local_nav.py
+import asyncio
+from tdmclient import ClientAsync, aw
+
+
+def local_nav(node):
+    """
+    Local navigation of the Thymio
+    node: Thymio connected via tdmclient.notebook
+    """
+    v_nominal = 100
+    obstSpeedGain = [6, 4, -2, -6, -8]
+
+    # nominal speed
+    spLeft  = v_nominal
+    spRight = v_nominal
+
+    #ICI CALCULER LE NEXT GOAL:
+    
+
+    # reading proximity captors
+    node.wait_for_variables({"prox.horizontal"})
+    obs = node.v.prox.horizontal[0:5] 
+
+    # adjust speed if obstacle avoidance
+    for i in range(5):
+        spLeft  += obstSpeedGain[i] * obs[i] // 100
+        spRight += obstSpeedGain[i] * obs[4-i] // 100
+
+    # max speed = 200 in case we need to correct a lot
+    spLeft  = max(0, min(200, spLeft))
+    spRight = max(0, min(200, spRight))
+
+    return spLeft, spRight
+
