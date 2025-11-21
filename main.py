@@ -7,8 +7,12 @@ class Main:
         self.obstacles_coord = self.vision.obstacle_detection()
         self.goal_coord = self.vision.goal_detection()
         self.robot_coord = self.vision.detect_robot()
-        self.planner = PathPlanner(self.obstacles_coord,start=(2250,100),
-        goal=(162,1189))
+        
+        self.planner = PathPlanner(self.obstacles_coord,start=self.robot_coord,
+        goal=self.goal_coord)
+        self.graph, self.edges = self.planner.build_visibility()
+        self.path = self.planner.astar(self.graph)
+        self.path_rel = self.planner.relative_path(self.path)
 
     def run(self):
         while True:
