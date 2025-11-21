@@ -10,7 +10,7 @@ class Main:
 
     def run(self):
         while True:
-            self.vision.detect_robot()
+            robot_coord = self.vision.detect_robot()
 
 if __name__ == "__main__":
     app = Main()
