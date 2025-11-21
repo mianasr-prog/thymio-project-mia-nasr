@@ -5,6 +5,7 @@ class Main:
     def __init__(self):
         self.vision = Vision()
         self.obstacles_coord = self.vision.obstacle_detection()
+        self.goal_coord = self.vision.goal_detection()
         self.planner = PathPlanner(self.obstacles_coord,start=(2250,100),
         goal=(162,1189))
 
