@@ -136,6 +136,16 @@ def astar(graph, points, start, goal):
         node=parent[node]
     return path[::-1]
 
+def relative_path(path):
+    """
+    (Add docstring here)
+    """
+    rel = []
+    for i in (len(path)-1):
+        dy = path[i+1][1]-path[i][1]
+        dx = path[i+1][0]-path[i][0]       
+        rel.append((dx,dy))
+    return rel
 
 def draw(obstacles, inflated, edges, path):
     """
@@ -237,5 +247,6 @@ if __name__=="__main__":
     # Compute A* path
     path = astar(graph, points_inflated,0, len(points_inflated)-1)
 
+    path_rel = relative_path(path)
     # Visualize results
     draw(obstacles, inflated, edges, path)
