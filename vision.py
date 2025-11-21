@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-class RobotTracker:
+class Vision:
     def __init__(self, robot_id=10):
         self.robot_id = robot_id
 
@@ -134,9 +134,9 @@ class RobotTracker:
     # ---------------------------------------------------------------
     #  Detect the robot inside the rectified arena image
     # ---------------------------------------------------------------
-    def detect_robot(self, arena_img):
+    def detect_robot(self):
 
-        gray = cv2.cvtColor(arena_img, cv2.COLOR_BGR2GRAY)
+        gray = cv2.cvtColor(self.arena_img, cv2.COLOR_BGR2GRAY)
         corners, ids, _ = self.detector.detectMarkers(gray)
 
         if ids is None:
@@ -158,13 +158,17 @@ class RobotTracker:
 
         return world, px_center
 
+    def obstacle_detection(self):
+        pass
+
+
 
 # =============================================================================
 # MAIN LOOP
 # =============================================================================
 def main():
 
-    tracker = RobotTracker(robot_id=10)
+    tracker = Vision(robot_id=10)
 
     print("Tracking started… Press 'q' to exit.")
 
@@ -174,10 +178,10 @@ def main():
             continue
 
         # Get rectified top-down arena view
-        arena = tracker.warp_to_arena(frame)
+        self.arena_img = tracker.warp_to_arena(frame)
 
         # Detect robot inside rectified arena
-        result = tracker.detect_robot(arena)
+        result = tracker.detect_robot()
 
         if result is not None:
             (wx, wy), (px, py) = result

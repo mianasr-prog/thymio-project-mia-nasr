@@ -1,9 +1,15 @@
+from vision import Vision
 
+class Main:
+    def __init__(self):
+        self.vision = Vision()
+        self.obstacles_coord = self.vision.obstacle_detection()
 
-
-
-def main():
-    pass
+    def run(self):
+        while True:
+            self.vision.detect_robot()
 
 if __name__ == "__main__":
-    main()
+    app = Main()
+    app.run()
+
