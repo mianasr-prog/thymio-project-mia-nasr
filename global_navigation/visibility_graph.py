@@ -90,10 +90,6 @@ class PathPlanner:
         px,py = zip(*path)
         plt.plot(px,py,'orange',linewidth=2)
 
-        theta = math.radians(self.heading)
-        dx, dy = math.cos(theta)*self.robot_radius, math.sin(theta)*self.robot_radius
-        plt.quiver(self.start[0], self.start[1], dx, dy, angles='xy', scale_units='xy', scale=1,
-                   color='red', width=0.0031)
 
         plt.scatter(*self.goal, color='blue', s=200)
         plt.text(self.goal[0]+50,self.goal[1],'Goal',fontsize=12,fontweight='bold')
@@ -104,20 +100,20 @@ class PathPlanner:
 
 
 
-# ---------------------- DEMO ---------------------- #
+# # ---------------------- DEMO ---------------------- #
 
-if __name__ == "__main__":
-    obstacles_raw = [...]  # ← keep your obstacle list here
+# if __name__ == "__main__":
+#     obstacles_raw = [...]  # ← keep your obstacle list here
 
-    planner = PathPlanner(
-        obstacles_raw,
-        start=(2250,100),
-        goal=(162,1189),
-        heading=-141.25
-    )
+#     planner = PathPlanner(
+#         obstacles_raw,
+#         start=(2250,100),
+#         goal=(162,1189),
+#         heading=-141.25
+#     )
 
-    graph, edges = planner.build_visibility()
-    path = planner.astar(graph)
-    path_rel = planner.relative_path(path)
+#     graph, edges = planner.build_visibility()
+#     path = planner.astar(graph)
+#     path_rel = planner.relative_path(path)
 
-    planner.draw(edges, path)
+#     planner.draw(edges, path)
