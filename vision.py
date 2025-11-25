@@ -143,18 +143,27 @@ class Vision:
             if cv2.contourArea(c) < MIN_OBSTACLE_AREA:
                 continue
 
-            M = cv2.moments(c)
-            if M["m00"] == 0:
-                continue
-
-            cx = int(M["m10"] / M["m00"])
-            cy = int(M["m01"] / M["m00"])
-            self.obstacles.append((cx, cy))
+            # Approximate the contour to reduce the number of points
+            epsilon = 0.02 * cv2.arcLength(c, True)
+            approx = cv2.approxPolyDP(c, epsilon, True)
+            
+            # Convert contour to list of tuples (x, y)
+            polygon_points = [(int(point[0][0]), int(point[0][1])) for point in approx]
+            
+            # Only add if we have at least 3 points (minimum for a polygon)
+            if len(polygon_points) >= 3:
+                self.obstacles.append(polygon_points)
 
         # If found → draw and return
         if self.obstacles:
-            for (x, y) in self.obstacles:
-                cv2.circle(arena, (x, y), 25, (0, 0, 255), -1)
+            for polygon in self.obstacles:
+                # Draw the polygon
+                pts = np.array(polygon, np.int32).reshape((-1, 1, 2))
+                cv2.polylines(arena, [pts], True, (0, 0, 255), 2)
+                # Draw centroid for visualization
+                cx = int(sum(p[0] for p in polygon) / len(polygon))
+                cy = int(sum(p[1] for p in polygon) / len(polygon))
+                cv2.circle(arena, (cx, cy), 5, (0, 0, 255), -1)
             return self.obstacles
 
         # -----------------------------------------------------------
@@ -244,8 +253,14 @@ class Vision:
         return self.goal
 
     def draw_obstacles(self, arena):
-        for (x, y) in self.obstacles:
-            cv2.circle(arena, (int(x), int(y)), 12, (0, 0, 255), -1)
+        for polygon in self.obstacles:
+            # Draw the polygon
+            pts = np.array(polygon, np.int32).reshape((-1, 1, 2))
+            cv2.polylines(arena, [pts], True, (0, 0, 255), 2)
+            # Draw centroid for visualization
+            cx = int(sum(p[0] for p in polygon) / len(polygon))
+            cy = int(sum(p[1] for p in polygon) / len(polygon))
+            cv2.circle(arena, (cx, cy), 5, (0, 0, 255), -1)
 
     # ---------------------------------------------------------
     # ROBOT DETECTION
