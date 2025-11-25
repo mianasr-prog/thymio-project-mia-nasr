@@ -34,6 +34,15 @@ class Main:
         if self.obstacles_coord:
             print("Obstacles:", self.obstacles_coord)
 
+        # Validate that we have all required data
+        if not self.robot_coord:
+            raise RuntimeError("Robot not detected! Make sure markers 10 and 11 are visible.")
+        if not self.goal_coord:
+            raise RuntimeError("Goal not detected! Make sure the blue goal marker is visible in the arena.")
+        if not self.obstacles_coord:
+            print("Warning: No obstacles detected. Proceeding with empty obstacle list.")
+            self.obstacles_coord = []
+
         #all_obstacles = [
          #   [(2023, 331), (1971, 317), (1929, 284), (1905, 237), (1902, 183), (1921, 134), (1960, 97), (2010, 78), (2064, 81), (2111, 104), (2146, 146), (2160, 197), (2152, 250), (2121, 295), (2076, 323)],
          #   [(1152, 372), (1152, 316), (1152, 260), (1159, 211), (1216, 211), (1272, 211), (1328, 211), (1384, 211), (1413, 240), (1413, 296), (1413, 352), (1377, 372), (1320, 372), (1264, 372), (1208, 372)],

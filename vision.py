@@ -25,7 +25,7 @@ class Vision:
         self._initialize_color()
 
         self.obstacles = []  # placeholder structure
-        self.goal = []
+        self.goal = None
         self.robot_pose = None
 
     # ---------------------------------------------------------
@@ -101,7 +101,7 @@ class Vision:
         }
 
         # Which color belongs to what
-        self.GOAL_COLOR_NAME = "blue"
+        self.GOAL_COLOR_NAME = "green"
         self.OBSTACLE_COLOR_NAME = "orange"
 
     # ---------------------------------------------------------
@@ -239,11 +239,16 @@ class Vision:
 
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
-        if not contours:
+        MIN_GOAL_AREA = 50
+
+        # Filter by area
+        valid_contours = [c for c in contours if cv2.contourArea(c) > MIN_GOAL_AREA]
+
+        if not valid_contours:
             self.goal = None
             return None
 
-        c = max(contours, key=cv2.contourArea)
+        c = max(valid_contours, key=cv2.contourArea)
         (cx, cy), _ = cv2.minEnclosingCircle(c)
         self.goal = (int(cx), int(cy))
 
