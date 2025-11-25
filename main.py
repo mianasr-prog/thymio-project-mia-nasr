@@ -103,7 +103,7 @@ class Main:
             spLeft, spRight = await self.local_nav.compute(
                 self.node,
                 self.path_rel[i],
-                self.robot_coord[3]
+                self.robot_coord[2]
             )
             
             await self.node.set_variables({
