@@ -137,6 +137,10 @@ class PathPlanner:
         plt.text(self.start[0]+50,self.start[1],'Start',fontsize=12,fontweight='bold')
 
         plt.axis('equal')
+        plt.gca().invert_yaxis()  # Invert y-axis to match image coordinates (y increases downward)
+        plt.xlabel('X (mm) - Left to Right')
+        plt.ylabel('Y (mm) - Top to Bottom')
+        plt.title('Global Path Planning (Image Coordinates)')
         plt.grid(True)
 
         plt.ion()           # turn on interactive mode
