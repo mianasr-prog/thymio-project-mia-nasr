@@ -286,8 +286,13 @@ class Vision:
     # ---------------------------------------------------------
     # ROBOT DETECTION
     # ---------------------------------------------------------
-    def detect_robot(self, arena):
-        gray = cv2.cvtColor(arena, cv2.COLOR_BGR2GRAY)
+    def detect_robot(self, frame, arena):
+        """
+        Detect robot markers on original frame (more accurate), 
+        then transform to world coordinates and draw on arena.
+        """
+        # Detect on ORIGINAL frame for better accuracy
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         corners, ids, _ = self.detector.detectMarkers(gray)
 
         if ids is None:
@@ -298,31 +303,40 @@ class Vision:
         if self.robot_id not in ids_flat or 11 not in ids_flat:
             return None
 
-        # Front marker
+        # Front marker (in original camera frame)
         idx_front = np.where(ids_flat == self.robot_id)[0][0]
-        front_px = np.mean(corners[idx_front][0], axis=0)
+        front_cam = np.mean(corners[idx_front][0], axis=0)
 
-        # Back marker
+        # Back marker (in original camera frame)
         idx_back = np.where(ids_flat == 11)[0][0]
-        back_px = np.mean(corners[idx_back][0], axis=0)
+        back_cam = np.mean(corners[idx_back][0], axis=0)
 
-        wx, wy = self.img_to_world(front_px)
+        # Transform both markers to world coordinates
+        front_world = self.img_to_world(front_cam)
+        back_world = self.img_to_world(back_cam)
 
-        dx = front_px[0] - back_px[0]
-        dy = front_px[1] - back_px[1]
+        wx, wy = front_world
+
+        # Calculate heading using world coordinates
+        dx = front_world[0] - back_world[0]
+        dy = front_world[1] - back_world[1]
         heading_deg = (np.degrees(np.arctan2(dy, dx)) + 360) % 360
 
-        # Draw robot
-        cv2.circle(arena, front_px.astype(int), 8, (0, 255, 0), -1)
-        cv2.circle(arena, back_px.astype(int), 8, (255, 0, 0), -1)
+        # For drawing, convert world coords back to arena pixels
+        front_arena = (int(front_world[0]), int(front_world[1]))
+        back_arena = (int(back_world[0]), int(back_world[1]))
 
-        arrow_tip = (int(front_px[0] + dx), int(front_px[1] + dy))
-        cv2.arrowedLine(arena, back_px.astype(int), arrow_tip,
-                        (0, 255, 255), 3)
+        # Draw robot on arena
+        cv2.circle(arena, front_arena, 8, (0, 255, 0), -1)
+        cv2.circle(arena, back_arena, 8, (255, 0, 0), -1)
+
+        arrow_tip = (int(front_arena[0] + dx*0.5), int(front_arena[1] + dy*0.5))
+        cv2.arrowedLine(arena, back_arena, arrow_tip, (0, 255, 255), 3)
 
         cv2.putText(arena, f"{heading_deg:.1f}°",
-                    (int(front_px[0]) + 15, int(front_px[1]) - 15),
+                    (front_arena[0] + 15, front_arena[1] - 15),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+        
         self.robot_pose = (wx, wy, heading_deg)
 
         return self.robot_pose
@@ -388,7 +402,7 @@ class Vision:
         # run detectors
         self.obstacle_detection(arena, hsv)
         self.goal_detection(arena, hsv)
-        self.detect_robot(arena)
+        self.detect_robot(frame, arena)  # Pass original frame for better marker detection
         
         # draw path visualization
         self.draw_path(arena)
