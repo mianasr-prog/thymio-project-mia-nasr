@@ -62,6 +62,7 @@ class Main:
         self.graph, self.edges = self.planner.build_visibility()
         self.path = self.planner.astar(self.graph)
         self.path_rel = self.planner.relative_path(self.path)
+        self.planner.draw(self.edges, self.path)
 
         self.local_nav = LocalNavigator()
 
