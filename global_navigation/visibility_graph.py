@@ -52,8 +52,20 @@ class PathPlanner:
         cost = {start: 0}
         parent = {start: None}
 
+        visited_count = 0
+        total_nodes = len(graph)
+
+        def print_progress(current, total):
+                bar_length = 40
+                filled = int(bar_length * current / total)
+                bar = "█" * filled + "-" * (bar_length - filled)
+                print(f"\rA* Search: |{bar}| {current}/{total} nodes expanded", end="", flush=True)
+
         while pq:
             _, cur = heapq.heappop(pq)
+
+            visited_count += 1
+            print_progress(visited_count, total_nodes)
 
             if cur == goal:
                 break
@@ -66,19 +78,23 @@ class PathPlanner:
                     heapq.heappush(pq, (priority, nxt))
                     parent[nxt] = cur
 
-        # Attempt to reconstruct path — may fail if no path exists
+        print()  # clean line after bar
+
+        # Try reconstructing path
         try:
             path = []
             node = goal
             while node is not None:
                 path.append(self.points[node])
-                node = parent[node]  # <-- KeyError if path doesn't exist
+                node = parent[node]
 
-            return path[::-1]  # return valid path
+            print("✅ Path found!")
+            return path[::-1]
 
         except KeyError:
-            print("⚠️ No valid path found: goal is unreachable.")
-            return None  # optional: return [] if you prefer
+            print("\n⚠️ No valid path found: goal is unreachable.")
+            return None
+
 
 
 
