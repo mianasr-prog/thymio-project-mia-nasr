@@ -101,7 +101,7 @@ class Vision:
         }
 
         # Which color belongs to what
-        self.GOAL_COLOR_NAME = "orange"
+        self.GOAL_COLOR_NAME = "green"
         self.OBSTACLE_COLOR_NAME = "blue"
 
     # ---------------------------------------------------------

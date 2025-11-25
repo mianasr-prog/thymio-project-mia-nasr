@@ -7,12 +7,13 @@ class LocalNavigator:
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
-        self.theta = 0.0         # orientation estimée (CONSTANT TANT QUE FILTERING PAS IMPLEMENTER)
-        self.x = 0.0             # position x estimée
-        self.y = 0.0             # position y estimée
+
 
     async def compute(self, node, goal_vector, heading):
         # attendre variables
+
+        
+
         await node.wait_for_variables({"prox.horizontal"})
         obs = node.v.prox.horizontal[:5]
 
@@ -22,6 +23,8 @@ class LocalNavigator:
         angle_error = (goal_angle - heading + math.pi) % (2*math.pi) - math.pi
         steering = self.k_angle * angle_error
 
+        print('vitesse nominal', self.v_nominal)
+        print('steering', steering)
         spLeft = self.v_nominal - steering
         spRight = self.v_nominal + steering
 
@@ -30,7 +33,7 @@ class LocalNavigator:
             spLeft  += self.obst_gain[i] * obs[i] // 100
             spRight += self.obst_gain[i] * obs[4-i] // 100
 
-        spLeft  = max(-200, min(200, spLeft))
-        spRight = max(-200, min(200, spRight))
+        spLeft  = max(0, min(200, spLeft))
+        spRight = max(0, min(200, spRight))
 
         return int(spLeft), int(spRight)
