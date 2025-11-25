@@ -3,7 +3,7 @@ import math
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=100, obst_gain=[6,4,-2,-6,-8], k_angle=80):
+    def __init__(self, v_nominal=20, obst_gain=[6,4,-2,-6,-8], k_angle=80):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle

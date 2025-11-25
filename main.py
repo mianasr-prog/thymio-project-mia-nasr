@@ -134,7 +134,7 @@ class Main:
             print('dist to goal', dist_to_goal)
             print('vecteur_a suivre', self.path[i])
 
-            if dist_to_goal < 50:  # seuil de 50 mm
+            if dist_to_goal < 80:  # seuil de 50 mm
                 # Arrête les moteurs et reste bloqué ici
                 await self.node.set_variables({
                     "motor.left.target": [0],
@@ -168,7 +168,7 @@ class Main:
                 "motor.right.target": [int(spRight)]
             })
 
-            await asyncio.sleep(2)
+            await asyncio.sleep(0.01)
 
 if __name__ == "__main__":
     app = Main()
