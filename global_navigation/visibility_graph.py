@@ -1,3 +1,4 @@
+from tracemalloc import start
 from shapely.geometry import Polygon, LineString
 import matplotlib.pyplot as plt
 import heapq, math, numpy as np
@@ -5,10 +6,11 @@ import heapq, math, numpy as np
 
 class PathPlanner:
 
-    def __init__(self, obstacles_raw, start, goal, robot_radius=70):
+    def __init__(self, obstacles_raw, start, goal, heading, robot_radius=70):
         self.obstacles_raw = obstacles_raw
         self.start = start
         self.goal = goal
+        self.heading = heading
         self.robot_radius = robot_radius
 
         self.obstacles = [Polygon(o) for o in obstacles_raw]
@@ -116,6 +118,16 @@ class PathPlanner:
 
         px,py = zip(*path)
         plt.plot(px,py,'orange',linewidth=2)
+
+        theta = math.radians(self.heading)
+
+        # Compute direction vector
+        dx = math.cos(theta) * self.robot_radius
+        dy = math.sin(theta) * self.robot_radius
+
+        # Draw
+        plt.quiver(self.start[0], self.start[1], dx, dy, angles='xy', scale_units='xy', scale=1, 
+                color='red', width=0.0031)
 
 
         plt.scatter(*self.goal, color='blue', s=200)
