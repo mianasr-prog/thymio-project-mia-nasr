@@ -320,24 +320,6 @@ class Main:
 
             await asyncio.sleep(2)
 
-
-
-
-
-
-if __name__ == "__main__":
-    app = Main()
-    print('init terminé')
-    asyncio.run(app.run())
-
-
-
-
-
-
-
-
-
 if __name__ == "__main__":
     app = Main()
     print('init terminé')
