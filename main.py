@@ -19,7 +19,6 @@ class Main:
             3: (0, 1000)
         }
         self.vision = Vision(self.world_points)
-        while True:
             self.vision.update()
 
             obstacles = self.vision.obstacles
@@ -87,8 +86,11 @@ class Main:
 
             i = 0
             while True:
+                self.vision.update()
+                robot = self.vision.robot_pose
+
                 # appeler la navigation locale vers le vecteur courant
-                spLeft, spRight = await self.local_nav.compute(self.node, self.path_rel[i], self.robot_coord[3])
+                spLeft, spRight = await self.local_nav.compute(self.node, self.path_rel[i], robot[3])
                 
                 await self.node.set_variables({
                     "motor.left.target": [int(spLeft)],
