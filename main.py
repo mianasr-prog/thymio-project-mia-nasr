@@ -18,10 +18,10 @@ class Main:
             2: (1916, 1000), #goal
             3: (0, 1000)
         }
-        #self.vision = Vision(self.world_points)
-        #self.obstacles_coord = self.vision.obstacle_detection()
-        #self.goal_coord = self.vision.goal_detection()
-        #self.robot_coord = self.vision.detect_robot()
+        self.vision = Vision(self.world_points)
+        self.obstacles_coord = self.vision.obstacle_detection()
+        self.goal_coord = self.vision.goal_detection()
+        self.robot_coord = self.vision.detect_robot()
   
 
         all_obstacles = [
