@@ -36,7 +36,7 @@ class Main:
         #goal_pos = (1916, 1000)
                 
 
-        self.planner = PathPlanner(all_obstacles,start_pos,goal_pos,70)
+        self.planner = PathPlanner(self.obstacles_coord,(self.robot_coord[0],self.robot_coord[1]),self.goal_coord)
 
         self.graph, self.edges = self.planner.build_visibility()
         self.path = self.planner.astar(self.graph)
