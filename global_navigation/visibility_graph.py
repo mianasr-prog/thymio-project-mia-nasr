@@ -126,7 +126,11 @@ class PathPlanner:
 
         plt.axis('equal')
         plt.grid(True)
-        plt.show()
+
+        plt.ion()           # turn on interactive mode
+        plt.show(block=False)
+        plt.pause(0.001)    # allow GUI to update
+        
         return
 
 
