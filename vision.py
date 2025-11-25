@@ -106,7 +106,10 @@ class Vision:
 
         # Which color belongs to what
         self.GOAL_COLOR_NAME = "green"
-        self.OBSTACLE_COLOR_NAME = "blue"
+        self.OBSTACLE_COLOR_NAME = "orange"
+        
+        # Calibration flags
+        self.obstacle_calibrated = False
 
     # ---------------------------------------------------------
     # UTILS
@@ -168,11 +171,17 @@ class Vision:
                 cx = int(sum(p[0] for p in polygon) / len(polygon))
                 cy = int(sum(p[1] for p in polygon) / len(polygon))
                 cv2.circle(arena, (cx, cy), 5, (0, 0, 255), -1)
+            self.obstacle_calibrated = True  # Mark as calibrated once found
             return self.obstacles
 
         # -----------------------------------------------------------
         # BLOCKING: NO OBSTACLE FOUND → USER MUST CLICK TO CALIBRATE
+        # Only do this ONCE during initialization
         # -----------------------------------------------------------
+        if self.obstacle_calibrated:
+            # Already calibrated, just return empty list (no blocking)
+            return []
+        
         print("\n⚠ No obstacles detected.")
         print("➡ Click 5 times on the obstacle to calibrate HSV.")
         print("➡ ESC or Right-click to cancel.\n")
@@ -206,6 +215,7 @@ class Vision:
 
         if len(clicks) == 0:
             print("Calibration cancelled.")
+            self.obstacle_calibrated = True  # Mark as calibrated to avoid re-entering
             return []
 
         # Compute new HSV bounds
@@ -229,6 +239,8 @@ class Vision:
         print("\n🎯 NEW OBSTACLE HSV RANGE:")
         print("LOWER:", lower)
         print("UPPER:", upper)
+        
+        self.obstacle_calibrated = True  # Mark as calibrated
 
         return []
 
