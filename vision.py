@@ -27,6 +27,10 @@ class Vision:
         self.obstacles = []  # placeholder structure
         self.goal = None
         self.robot_pose = None
+        
+        # Path visualization
+        self.global_path = None
+        self.current_waypoint_idx = None
 
     # ---------------------------------------------------------
     # HOMOGRAPHY INIT
@@ -311,6 +315,49 @@ class Vision:
 
         return self.robot_pose
 
+    def set_global_path(self, path):
+        """Set the global path for visualization."""
+        self.global_path = path
+    
+    def set_current_waypoint(self, waypoint_idx):
+        """Set the current target waypoint index."""
+        self.current_waypoint_idx = waypoint_idx
+    
+    def draw_path(self, arena):
+        """Draw the global path and current target on the arena."""
+        if self.global_path is None or len(self.global_path) < 2:
+            return
+        
+        # Draw the full path as connected line segments
+        for i in range(len(self.global_path) - 1):
+            pt1 = (int(self.global_path[i][0]), int(self.global_path[i][1]))
+            pt2 = (int(self.global_path[i+1][0]), int(self.global_path[i+1][1]))
+            cv2.line(arena, pt1, pt2, (0, 255, 255), 3)  # Yellow line
+        
+        # Draw all waypoints as small circles
+        for i, waypoint in enumerate(self.global_path):
+            pt = (int(waypoint[0]), int(waypoint[1]))
+            cv2.circle(arena, pt, 5, (0, 200, 200), -1)
+        
+        # Highlight the current target waypoint
+        if self.current_waypoint_idx is not None and self.current_waypoint_idx < len(self.global_path):
+            target = self.global_path[self.current_waypoint_idx]
+            target_pt = (int(target[0]), int(target[1]))
+            
+            # Draw larger circle for current target
+            cv2.circle(arena, target_pt, 15, (255, 255, 0), 3)  # Cyan circle
+            cv2.circle(arena, target_pt, 8, (255, 255, 0), -1)
+            
+            # Draw line from robot to target if robot is detected
+            if self.robot_pose is not None:
+                robot_pt = (int(self.robot_pose[0]), int(self.robot_pose[1]))
+                cv2.line(arena, robot_pt, target_pt, (255, 0, 255), 2)  # Magenta line
+                
+                # Add text showing target waypoint number
+                cv2.putText(arena, f"Target: WP{self.current_waypoint_idx}", 
+                           (target_pt[0] + 20, target_pt[1] - 20),
+                           cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 0), 2)
+
     def draw_arena(self):
         """Unified display window."""
         if hasattr(self, "_latest_arena_display"):
@@ -330,6 +377,9 @@ class Vision:
         self.obstacle_detection(arena, hsv)
         self.goal_detection(arena, hsv)
         self.detect_robot(arena)
+        
+        # draw path visualization
+        self.draw_path(arena)
 
         # save final image
         self._latest_arena_display = arena.copy()

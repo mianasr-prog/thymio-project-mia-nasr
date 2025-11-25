@@ -66,6 +66,10 @@ class Main:
         print('path rel done')
         self.planner.draw(self.edges, self.path)
         print('draw ok')
+
+        # Pass path to vision for visualization
+        self.vision.set_global_path(self.path)
+
         self.local_nav = LocalNavigator()
 
     async def connect_robot(self):
@@ -100,6 +104,9 @@ class Main:
 
         i = 0
         while True:
+            # Update current target waypoint for visualization (i+1 because path_rel[i] leads to path[i+1])
+            self.vision.set_current_waypoint(min(i + 1, len(self.path) - 1))
+
             self.vision.update()
             self.robot_coord = self.vision.robot_pose
 
