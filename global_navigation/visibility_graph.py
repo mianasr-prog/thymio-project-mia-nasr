@@ -138,10 +138,18 @@ class PathPlanner:
 
         plt.axis('equal')
         plt.gca().invert_yaxis()  # Invert y-axis to match image coordinates (y increases downward)
-        plt.xlabel('X (mm) - Left to Right')
-        plt.ylabel('Y (mm) - Top to Bottom')
-        plt.title('Global Path Planning (Image Coordinates)')
-        plt.grid(True)
+        plt.xlabel('X (mm) - Left to Right', fontsize=14, fontweight='bold')
+        plt.ylabel('Y (mm) - Top to Bottom', fontsize=14, fontweight='bold')
+        plt.title('Global Path Planning (Image Coordinates)', fontsize=16, fontweight='bold')
+        plt.grid(True, alpha=0.3)
+        
+        # Draw prominent coordinate axes at origin
+        ax = plt.gca()
+        ax.axhline(y=0, color='red', linewidth=2, alpha=0.7, label='X-axis (y=0)')
+        ax.axvline(x=0, color='green', linewidth=2, alpha=0.7, label='Y-axis (x=0)')
+        
+        # Add coordinate system annotation
+        plt.text(50, 50, '(0,0)\nOrigin', fontsize=10, bbox=dict(boxstyle='round', facecolor='white', alpha=0.8))
 
         plt.ion()           # turn on interactive mode
         plt.show(block=False)

@@ -349,6 +349,22 @@ class Vision:
         """Set the current target waypoint index."""
         self.current_waypoint_idx = waypoint_idx
     
+    def draw_coordinate_axes(self, arena):
+        """Draw coordinate axes on the arena to show the coordinate system."""
+        height, width = arena.shape[:2]
+        
+        # Draw X-axis (horizontal) - red
+        cv2.arrowedLine(arena, (50, 50), (250, 50), (0, 0, 255), 3, tipLength=0.1)
+        cv2.putText(arena, "X+", (260, 55), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
+        
+        # Draw Y-axis (vertical) - green
+        cv2.arrowedLine(arena, (50, 50), (50, 250), (0, 255, 0), 3, tipLength=0.1)
+        cv2.putText(arena, "Y+", (55, 270), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+        
+        # Add origin label
+        cv2.circle(arena, (50, 50), 5, (255, 255, 255), -1)
+        cv2.putText(arena, "(0,0)", (10, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+    
     def draw_path(self, arena):
         """Draw the global path and current target on the arena."""
         if self.global_path is None or len(self.global_path) < 2:
@@ -403,6 +419,9 @@ class Vision:
         self.obstacle_detection(arena, hsv)
         self.goal_detection(arena, hsv)
         self.detect_robot(frame, arena)  # Pass original frame for better marker detection
+        
+        # draw coordinate axes
+        self.draw_coordinate_axes(arena)
         
         # draw path visualization
         self.draw_path(arena)
