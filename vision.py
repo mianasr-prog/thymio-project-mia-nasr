@@ -58,7 +58,7 @@ class Vision:
                     cv2.putText(frame, str(mid), (int(cx), int(cy)),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
 
-                    if mid in REQUIRED:
+                    if mid in REQUIRED and mid not in detected:
                         detected.append(mid)
                         img_points[mid] = (cx, cy)
 
@@ -71,8 +71,8 @@ class Vision:
 
             cv2.imshow("Init Arena Markers", frame)
 
-            # All markers found
-            if len(detected) == 4:
+            # All markers found (check for 4 unique markers)
+            if len(detected) == 4 and all(i in img_points for i in [0, 1, 2, 3]):
                 print("Arena markers detected. Computing homography…")
                 img_pts = np.float32([img_points[i] for i in [0, 1, 2, 3]])
                 wld_pts = np.float32([self.world_points[i] for i in [0, 1, 2, 3]])
