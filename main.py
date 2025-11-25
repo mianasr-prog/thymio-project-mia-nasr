@@ -12,11 +12,11 @@ class Main:
     def __init__(self):
 
         #TODO update these when arena is defined
-        #self.world_points = {
-         #   0: (0, 0),
-         #   2: (1916, 1000), #goal
-         #   3: (0, 1000)
-        #}
+        self.world_points = {
+             0: (0, 0),
+             2: (1916, 1000), #goal
+             3: (0, 1000)
+        }
         self.vision = Vision(self.world_points)
         self.obstacles_coord = self.vision.obstacle_detection()
         self.goal_coord = self.vision.goal_detection()
@@ -77,7 +77,7 @@ class Main:
             i = 0
             while True:
                 # appeler la navigation locale vers le vecteur courant
-                spLeft, spRight = await self.local_nav.compute(self.node, self.path_rel[i])
+                spLeft, spRight = await self.local_nav.compute(self.node, self.path_rel[i], self.robot_coord[3])
                 
                 await self.node.set_variables({
                     "motor.left.target": [int(spLeft)],
