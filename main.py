@@ -171,12 +171,14 @@ class Main:
                 goal_vector,
                 heading_rad
             )
+            print(f"Motors: Left={spLeft}, Right={spRight}\n")
+            
             await self.node.set_variables({
                 "motor.left.target": [int(spLeft)],
                 "motor.right.target": [int(spRight)]
             })
 
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(0.1)  # 100ms update rate (was 10ms - too fast)
 
 if __name__ == "__main__":
     app = Main()
