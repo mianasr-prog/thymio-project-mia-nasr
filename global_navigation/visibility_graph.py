@@ -5,11 +5,10 @@ import heapq, math, numpy as np
 
 class PathPlanner:
 
-    def __init__(self, obstacles_raw, start, goal, heading, robot_radius=70):
+    def __init__(self, obstacles_raw, start, goal, robot_radius=70):
         self.obstacles_raw = obstacles_raw
         self.start = start
         self.goal = goal
-        self.heading = heading
         self.robot_radius = robot_radius
 
         self.obstacles = [Polygon(o) for o in obstacles_raw]
