@@ -121,9 +121,13 @@ class PathPlanner:
         plt.scatter(*self.goal, color='blue', s=200)
         plt.text(self.goal[0]+50,self.goal[1],'Goal',fontsize=12,fontweight='bold')
 
+        plt.scatter(*self.start, color='green', s=200)
+        plt.text(self.start[0]+50,self.start[1],'Start',fontsize=12,fontweight='bold')
+
         plt.axis('equal')
         plt.grid(True)
         plt.show()
+        return
 
 
 
