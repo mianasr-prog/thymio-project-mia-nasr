@@ -19,19 +19,19 @@ class Main:
             3: (0, 1000)
         }
         self.vision = Vision(self.world_points)
-            self.vision.update()
+        self.vision.update()
 
-            obstacles = self.vision.obstacles
-            goal = self.vision.goal
-            robot = self.vision.robot_pose
+        obstacles = self.vision.obstacles
+        goal = self.vision.goal
+        robot = self.vision.robot_pose
 
-            # Example:
-            if robot:
-                print("Robot:", robot)
-            if goal:
-                print("Goal:", goal)
-            if obstacles:
-                print("Obstacles:", obstacles)
+        # Example:
+        if robot:
+            print("Robot:", robot)
+        if goal:
+            print("Goal:", goal)
+        if obstacles:
+            print("Obstacles:", obstacles)
 
         #all_obstacles = [
          #   [(2023, 331), (1971, 317), (1929, 284), (1905, 237), (1902, 183), (1921, 134), (1960, 97), (2010, 78), (2064, 81), (2111, 104), (2146, 146), (2160, 197), (2152, 250), (2121, 295), (2076, 323)],
@@ -46,7 +46,7 @@ class Main:
         #goal_pos = (1916, 1000)
                 
 
-        self.planner = PathPlanner(self.obstacles_coord,(self.robot_coord[0],self.robot_coord[1]),self.goal_coord)
+        self.planner = PathPlanner([0,0,0],(self.robot_coord[0],self.robot_coord[1]),self.goal_coord)
 
         self.graph, self.edges = self.planner.build_visibility()
         self.path = self.planner.astar(self.graph)
