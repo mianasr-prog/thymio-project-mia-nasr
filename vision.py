@@ -318,8 +318,9 @@ class Vision:
         wx, wy = front_world
 
         # Calculate heading using world coordinates
-        dx = front_world[0] - back_world[0]
-        dy = front_world[1] - back_world[1]
+        # Direction vector from back to front (inverted to fix 180° error)
+        dx = back_world[0] - front_world[0]
+        dy = back_world[1] - front_world[1]
         heading_deg = (np.degrees(np.arctan2(dy, dx)) + 360) % 360
 
         # For drawing, convert world coords back to arena pixels
@@ -327,10 +328,15 @@ class Vision:
         back_arena = (int(back_world[0]), int(back_world[1]))
 
         # Draw robot on arena
-        cv2.circle(arena, front_arena, 8, (0, 255, 0), -1)
-        cv2.circle(arena, back_arena, 8, (255, 0, 0), -1)
+        cv2.circle(arena, front_arena, 8, (0, 255, 0), -1)  # Green = front (marker 10)
+        cv2.circle(arena, back_arena, 8, (255, 0, 0), -1)   # Blue = back (marker 11)
 
-        arrow_tip = (int(front_arena[0] + dx*0.5), int(front_arena[1] + dy*0.5))
+        # Draw arrow showing robot heading direction (pointing forward from back marker)
+        arrow_length = 60
+        arrow_tip = (
+            int(back_arena[0] + arrow_length * np.cos(np.radians(heading_deg))),
+            int(back_arena[1] + arrow_length * np.sin(np.radians(heading_deg)))
+        )
         cv2.arrowedLine(arena, back_arena, arrow_tip, (0, 255, 255), 3)
 
         cv2.putText(arena, f"{heading_deg:.1f}°",
