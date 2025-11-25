@@ -4,6 +4,7 @@ from local_navigation.local_nav import LocalNavigator
 from tdmclient import ClientAsync, aw
 
 import asyncio
+import math
 
 
 
@@ -158,10 +159,17 @@ class Main:
             dist_to_checkpoint = (dx**2 + dy**2)**0.5
             
             goal_vector = (dx, dy)
+            # Convert heading from degrees to radians for local_nav
+            heading_rad = math.radians(self.robot_coord[2])
+            
+            # Debug output
+            print(f"Robot: ({self.robot_coord[0]:.1f}, {self.robot_coord[1]:.1f}), Heading: {self.robot_coord[2]:.1f}° ({heading_rad:.3f} rad)")
+            print(f"Target: ({self.path[i][0]:.1f}, {self.path[i][1]:.1f}), Vector: ({dx:.1f}, {dy:.1f}), Dist: {dist_to_checkpoint:.1f}")
+            
             spLeft, spRight = await self.local_nav.compute(
                 self.node,
                 goal_vector,
-                self.robot_coord[2]
+                heading_rad
             )
             await self.node.set_variables({
                 "motor.left.target": [int(spLeft)],
