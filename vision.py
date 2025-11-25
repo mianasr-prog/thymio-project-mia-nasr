@@ -310,7 +310,6 @@ class Vision:
             return None
 
         arena = self.warp_arena(frame)
-
         gray = cv2.cvtColor(arena, cv2.COLOR_BGR2GRAY)
         corners, ids, _ = self.detector.detectMarkers(gray)
 
@@ -319,26 +318,56 @@ class Vision:
 
         ids_flat = ids.flatten()
 
-        if self.robot_id not in ids_flat:
+        # --------------------------------------------------------
+        # Required markers:
+        #   FRONT marker  = robot_id  (10)
+        #   BACK marker   = 11
+        # --------------------------------------------------------
+        if self.robot_id not in ids_flat or 11 not in ids_flat:
             return None
 
-        idx = np.where(ids_flat == self.robot_id)[0][0]
-        rcorners = corners[idx][0]
+        # Get front marker
+        idx_front = np.where(ids_flat == self.robot_id)[0][0]
+        front_corners = corners[idx_front][0]
+        front_px = np.mean(front_corners, axis=0)
 
-        px_center = np.mean(rcorners, axis=0)
-        wx, wy = self.img_to_world(px_center)
+        # Get back marker
+        idx_back = np.where(ids_flat == 11)[0][0]
+        back_corners = corners[idx_back][0]
+        back_px = np.mean(back_corners, axis=0)
 
-        # Draw it
-        cv2.circle(arena, (int(px_center[0]), int(px_center[1])), 8,
-                   (0, 255, 0), -1)
-        cv2.putText(arena, f"Robot ({int(wx)}, {int(wy)})",
-                    (int(px_center[0]) + 10, int(px_center[1]) - 10),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+        # World coordinates of front marker
+        wx, wy = self.img_to_world(front_px)
+
+        # --------------------------------------------------------
+        # Compute heading angle
+        # --------------------------------------------------------
+        dx = front_px[0] - back_px[0]
+        dy = front_px[1] - back_px[1]
+
+        # atan2 gives angle in radians, convert to degrees
+        heading_rad = np.arctan2(dy, dx)
+        heading_deg = (np.degrees(heading_rad) + 360) % 360
+
+        # --------------------------------------------------------
+        # Draw robot visualization
+        # --------------------------------------------------------
+        cv2.circle(arena, (int(front_px[0]), int(front_px[1])), 8, (0, 255, 0), -1)
+        cv2.circle(arena, (int(back_px[0]), int(back_px[1])), 8, (255, 0, 0), -1)
+
+        # Draw direction arrow
+        arrow_tip = (int(front_px[0] + dx * 0.7), int(front_px[1] + dy * 0.7))
+        cv2.arrowedLine(arena,
+                        (int(back_px[0]), int(back_px[1])),
+                        arrow_tip,
+                        (0, 255, 255), 3)
+
+        cv2.putText(arena, f"H={heading_deg:.1f}°",
+                    (int(front_px[0]) + 15, int(front_px[1]) - 15),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
 
         cv2.imshow("Arena View", arena)
         cv2.waitKey(1)
-        h = 0 # placeholder heading
 
-        return wx, wy, h
-
+        return wx, wy, heading_deg
 
