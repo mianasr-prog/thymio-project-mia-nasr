@@ -61,10 +61,13 @@ class Main:
         
         self.graph, self.edges = self.planner.build_visibility()
         self.path = self.planner.astar(self.graph)
+        print('astar done')
         self.path_rel = self.planner.relative_path(self.path)
+        print('path rel done')
         self.planner.draw(self.edges, self.path)
-
+        print('draw ok')
         self.local_nav = LocalNavigator()
+        print('finish init')
 
     async def connect_robot(self):
         """Connnection of the robot via TDMclient."""
@@ -101,6 +104,22 @@ class Main:
             self.vision.update()
             self.robot_coord = self.vision.robot_pose
 
+
+            await self.node.wait_for_variables({"prox.ground.delta"})
+            ground_sensors = self.node.v.prox.ground.delta
+
+            # Vérifie si le robot est soulevé
+            if all(gs == 0 for gs in ground_sensors):
+                # Arrête les moteurs
+                await self.node.set_variables({
+                    "motor.left.target": [0],
+                    "motor.right.target": [0]
+                })
+                print("Robot soulevé, arrêt des moteurs !")
+                await asyncio.sleep(0.1)  # petite pause pour éviter de spammer
+                continue
+                
+            print(self.path_rel[i])
             spLeft, spRight = await self.local_nav.compute(
                 self.node,
                 self.path_rel[i],
@@ -112,13 +131,31 @@ class Main:
                 "motor.right.target": [int(spRight)]
             })
 
-            i = min(i + 1, len(self.path_rel) - 1)
+            dist_2d_to_goal = [0,0]
+            dist_2d_to_goal[1] = self.goal_coord[1]-self.robot_coord[1]
+            dist_2d_to_goal[0] = self.goal_coord[0]-self.robot_coord[0]
+
+
+            dist_to_target = (dist_2d_to_goal[1]**2 + dist_2d_to_goal[0]**2)**0.5
+
+            if dist_to_target < 30:   # threshold = tolérance en mm
+                await self.node.set_variables({
+                    "motor.left.target": [0],
+                    "motor.right.target": [0]
+                })
+                break
+            print(i)
+            i = i + 1
+
             await asyncio.sleep(0.01)
 
 
 if __name__ == "__main__":
     app = Main()
-    aw(app.run())
+    print('init terminé')
+    asyncio.run(app.run())
+
+
 
 
 
