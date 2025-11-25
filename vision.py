@@ -251,38 +251,124 @@ class Vision:
         return []
 
     def goal_detection(self):
-        def goal_detection(self):
-            """
-            Detect the red goal and store its center as (x, y).
-            """
-            ret, frame = self.cap.read()
-            if not ret:
-                self.goal = None
-                return None
+        """
+        Detect goal using HSV color.
+        If not found:
+            → User clicks 5 times on the goal
+            → Automatic HSV calibration
+        """
+        ret, frame = self.cap.read()
+        if not ret:
+            self.goal = None
+            return None
 
-            arena = self.warp_arena(frame)
-            hsv = cv2.cvtColor(arena, cv2.COLOR_BGR2HSV)
+        arena = self.warp_arena(frame)
+        hsv = cv2.cvtColor(arena, cv2.COLOR_BGR2HSV)
 
-            hsv_goal = self.HSV_COLOR_LIBRARY[self.GOAL_COLOR_NAME]
+        hsv_goal = self.HSV_COLOR_LIBRARY[self.GOAL_COLOR_NAME]
 
-            # Red requires two masks
-            if "lower2" in hsv_goal:
-                mask1 = cv2.inRange(hsv, hsv_goal["lower1"], hsv_goal["upper1"])
-                mask2 = cv2.inRange(hsv, hsv_goal["lower2"], hsv_goal["upper2"])
-                mask = mask1 | mask2
-            else:
-                mask = cv2.inRange(hsv, hsv_goal["lower"], hsv_goal["upper"])
+        # ----------------------------------------------------------
+        # Build mask (single range OR dual range like red)
+        # ----------------------------------------------------------
+        if "lower2" in hsv_goal:  # red-style dual range
+            mask1 = cv2.inRange(hsv, hsv_goal["lower1"], hsv_goal["upper1"])
+            mask2 = cv2.inRange(hsv, hsv_goal["lower2"], hsv_goal["upper2"])
+            mask = mask1 | mask2
+        else:
+            mask = cv2.inRange(hsv, hsv_goal["lower"], hsv_goal["upper"])
 
-            contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
-            if not contours:
-                self.goal = None
-                return None
-
+        # ----------------------------------------------------------
+        # Case 1: Goal found normally
+        # ----------------------------------------------------------
+        if contours:
             c = max(contours, key=cv2.contourArea)
             (cx, cy), _ = cv2.minEnclosingCircle(c)
             self.goal = (int(cx), int(cy))
+
+            # Optional: draw goal on screen
+            cv2.circle(arena, (int(cx), int(cy)), 12, (255, 0, 0), -1)
+            cv2.imshow("Goal Detection", arena)
+            cv2.waitKey(1)
+
             return self.goal
+
+        # ----------------------------------------------------------
+        # Case 2: No goal found → automatic calibration
+        # ----------------------------------------------------------
+        print("\n⚠ Goal not detected.")
+        print("➡ Click 5 times on the goal color to calibrate it.")
+        print("➡ Right-click or ESC to cancel.\n")
+
+        clicks = []
+        done = {"exit": False}
+
+        def click_callback(event, x, y, flags, param):
+            if event == cv2.EVENT_LBUTTONDOWN:
+                hsv_val = hsv[y, x]
+                clicks.append(hsv_val)
+                print(f"Click #{len(clicks)} → HSV={hsv_val}")
+
+                if len(clicks) >= 5:
+                    done["exit"] = True
+
+            elif event == cv2.EVENT_RBUTTONDOWN:
+                done["exit"] = True
+
+        cv2.namedWindow("Click to Calibrate Goal")
+        cv2.setMouseCallback("Click to Calibrate Goal", click_callback)
+
+        while not done["exit"]:
+            cv2.imshow("Click to Calibrate Goal", arena)
+            if cv2.waitKey(1) & 0xFF == 27:
+                break
+
+        cv2.destroyWindow("Click to Calibrate Goal")
+
+        # ----------------------------------------------------------
+        # Compute new HSV range
+        # ----------------------------------------------------------
+        if len(clicks) > 0:
+            clicks_np = np.array(clicks)
+
+            h_vals = clicks_np[:, 0]
+            s_vals = clicks_np[:, 1]
+            v_vals = clicks_np[:, 2]
+
+            lower = np.array([
+                max(0, int(h_vals.min()) - 5),
+                max(0, int(s_vals.min()) - 40),
+                max(0, int(v_vals.min()) - 40)
+            ])
+
+            upper = np.array([
+                min(180, int(h_vals.max()) + 5),
+                min(255, int(s_vals.max()) + 40),
+                min(255, int(v_vals.max()) + 40)
+            ])
+
+            self.HSV_COLOR_LIBRARY[self.GOAL_COLOR_NAME] = {
+                "lower": lower,
+                "upper": upper
+            }
+
+            print("\n🎯 NEW GOAL HSV RANGE:")
+            print(f"LOWER = {lower}")
+            print(f"UPPER = {upper}")
+
+            # Save calibration
+            try:
+                with open("calibrated_colors.json", "w") as f:
+                    json.dump(self.HSV_COLOR_LIBRARY, f, indent=4, default=lambda x: x.tolist())
+                print("💾 Saved calibrated_colors.json\n")
+            except:
+                print("⚠ Could not save calibrated_colors.json")
+
+        else:
+            print("Calibration canceled.\n")
+
+        return None
 
     def draw_obstacles(self):
         """
