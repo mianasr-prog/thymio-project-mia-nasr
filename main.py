@@ -13,15 +13,26 @@ class Main:
 
         #TODO update these when arena is defined
         self.world_points = {
-             0: (0, 0),
-             2: (1916, 1000), #goal
-             3: (0, 1000)
+            0: (0, 0),
+            1: (1916,0),
+            2: (1916, 1000), #goal
+            3: (0, 1000)
         }
         self.vision = Vision(self.world_points)
-        self.obstacles_coord = self.vision.obstacle_detection()
-        self.goal_coord = self.vision.goal_detection()
-        self.robot_coord = self.vision.detect_robot()
-  
+        while True:
+            self.vision.update()
+
+            obstacles = self.vision.obstacles
+            goal = self.vision.goal
+            robot = self.vision.robot_pose
+
+            # Example:
+            if robot:
+                print("Robot:", robot)
+            if goal:
+                print("Goal:", goal)
+            if obstacles:
+                print("Obstacles:", obstacles)
 
         #all_obstacles = [
          #   [(2023, 331), (1971, 317), (1929, 284), (1905, 237), (1902, 183), (1921, 134), (1960, 97), (2010, 78), (2064, 81), (2111, 104), (2146, 146), (2160, 197), (2152, 250), (2121, 295), (2076, 323)],
