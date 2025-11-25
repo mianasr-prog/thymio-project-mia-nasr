@@ -48,27 +48,38 @@ class PathPlanner:
 
     def astar(self, graph):
         start, goal = 0, len(self.points)-1
-        pq = [(0,start)]
-        cost = {start:0}
-        parent = {start:None}
+        pq = [(0, start)]
+        cost = {start: 0}
+        parent = {start: None}
 
         while pq:
-            _,cur = heapq.heappop(pq)
-            if cur == goal: break
-        
-            for nxt,w in graph[cur]:
+            _, cur = heapq.heappop(pq)
+
+            if cur == goal:
+                break
+
+            for nxt, w in graph[cur]:
                 new_cost = cost[cur] + w
                 if nxt not in cost or new_cost < cost[nxt]:
                     cost[nxt] = new_cost
-                    heapq.heappush(pq, (new_cost + self.dist(self.points[nxt], self.points[goal]), nxt))
+                    priority = new_cost + self.dist(self.points[nxt], self.points[goal])
+                    heapq.heappush(pq, (priority, nxt))
                     parent[nxt] = cur
 
-        path, node = [], goal
-        while node is not None:
-            path.append(self.points[node])
-            node = parent[node]
+        # Attempt to reconstruct path — may fail if no path exists
+        try:
+            path = []
+            node = goal
+            while node is not None:
+                path.append(self.points[node])
+                node = parent[node]  # <-- KeyError if path doesn't exist
 
-        return path[::-1]
+            return path[::-1]  # return valid path
+
+        except KeyError:
+            print("⚠️ No valid path found: goal is unreachable.")
+            return None  # optional: return [] if you prefer
+
 
 
     @staticmethod
