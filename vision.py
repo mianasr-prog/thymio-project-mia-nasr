@@ -125,9 +125,10 @@ class Vision:
     def obstacle_detection(self, arena, hsv):
         hsv_obs = self.HSV_COLOR_LIBRARY[self.OBSTACLE_COLOR_NAME]
 
+        # Build mask
         if "lower1" in hsv_obs:
-            mask = cv2.inRange(hsv, hsv_obs["lower1"], hsv_obs["upper1"]) | \
-                   cv2.inRange(hsv, hsv_obs["lower2"], hsv_obs["upper2"])
+            mask = (cv2.inRange(hsv, hsv_obs["lower1"], hsv_obs["upper1"]) |
+                    cv2.inRange(hsv, hsv_obs["lower2"], hsv_obs["upper2"]))
         else:
             mask = cv2.inRange(hsv, hsv_obs["lower"], hsv_obs["upper"])
 
@@ -135,21 +136,88 @@ class Vision:
 
         self.obstacles = []
 
+        MIN_OBSTACLE_AREA = 150
+
+        # Normal detection
         for c in contours:
-            if cv2.contourArea(c) < 5000:
+            if cv2.contourArea(c) < MIN_OBSTACLE_AREA:
                 continue
+
             M = cv2.moments(c)
             if M["m00"] == 0:
                 continue
+
             cx = int(M["m10"] / M["m00"])
             cy = int(M["m01"] / M["m00"])
             self.obstacles.append((cx, cy))
 
-        # Draw
-        for (x, y) in self.obstacles:
-            cv2.circle(arena, (x, y), 12, (0, 0, 255), -1)
+        # If found → draw and return
+        if self.obstacles:
+            for (x, y) in self.obstacles:
+                cv2.circle(arena, (x, y), 25, (0, 0, 255), -1)
+            return self.obstacles
 
-        return self.obstacles
+        # -----------------------------------------------------------
+        # BLOCKING: NO OBSTACLE FOUND → USER MUST CLICK TO CALIBRATE
+        # -----------------------------------------------------------
+        print("\n⚠ No obstacles detected.")
+        print("➡ Click 5 times on the obstacle to calibrate HSV.")
+        print("➡ ESC or Right-click to cancel.\n")
+
+        clicks = []
+        done = False
+
+        def click_callback(event, x, y, flags, param):
+            nonlocal done
+            if event == cv2.EVENT_LBUTTONDOWN:
+                hsv_val = hsv[y, x]
+                clicks.append(hsv_val)
+                print(f"Click #{len(clicks)} → HSV={hsv_val}")
+
+                if len(clicks) >= 5:
+                    done = True
+
+            elif event == cv2.EVENT_RBUTTONDOWN:
+                done = True
+
+        cv2.namedWindow("Calibrate Obstacle Color")
+        cv2.setMouseCallback("Calibrate Obstacle Color", click_callback)
+
+        # STOP everything until calibration is done
+        while not done:
+            cv2.imshow("Calibrate Obstacle Color", arena)
+            if cv2.waitKey(1) & 0xFF == 27:
+                break
+
+        cv2.destroyWindow("Calibrate Obstacle Color")
+
+        if len(clicks) == 0:
+            print("Calibration cancelled.")
+            return []
+
+        # Compute new HSV bounds
+        clicks_np = np.array(clicks)
+        lower = np.array([
+            max(0, int(clicks_np[:, 0].min() - 5)),
+            max(0, int(clicks_np[:, 1].min() - 40)),
+            max(0, int(clicks_np[:, 2].min() - 40)),
+        ])
+        upper = np.array([
+            min(180, int(clicks_np[:, 0].max() + 5)),
+            min(255, int(clicks_np[:, 1].max() + 40)),
+            min(255, int(clicks_np[:, 2].max() + 40)),
+        ])
+
+        self.HSV_COLOR_LIBRARY[self.OBSTACLE_COLOR_NAME] = {
+            "lower": lower,
+            "upper": upper
+        }
+
+        print("\n🎯 NEW OBSTACLE HSV RANGE:")
+        print("LOWER:", lower)
+        print("UPPER:", upper)
+
+        return []
 
     def goal_detection(self, arena, hsv):
         hsv_goal = self.HSV_COLOR_LIBRARY[self.GOAL_COLOR_NAME]

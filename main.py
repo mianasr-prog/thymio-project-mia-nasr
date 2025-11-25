@@ -21,17 +21,17 @@ class Main:
         self.vision = Vision(self.world_points)
         self.vision.update()
 
-        obstacles = self.vision.obstacles
-        goal = self.vision.goal
-        robot = self.vision.robot_pose
+        self.obstacles_coord = self.vision.obstacles
+        self.goal_coord = self.vision.goal
+        self.robot_coord = self.vision.robot_pose
 
         # Example:
-        if robot:
-            print("Robot:", robot)
-        if goal:
-            print("Goal:", goal)
-        if obstacles:
-            print("Obstacles:", obstacles)
+        if self.robot_coord:
+            print("Robot:", self.robot_coord)
+        if self.goal_coord:
+            print("Goal:", self.goal_coord)
+        if self.obstacles_coord:
+            print("Obstacles:", self.obstacles_coord)
 
         #all_obstacles = [
          #   [(2023, 331), (1971, 317), (1929, 284), (1905, 237), (1902, 183), (1921, 134), (1960, 97), (2010, 78), (2064, 81), (2111, 104), (2146, 146), (2160, 197), (2152, 250), (2121, 295), (2076, 323)],
@@ -46,7 +46,7 @@ class Main:
         #goal_pos = (1916, 1000)
                 
 
-        self.planner = PathPlanner([0,0,0],(self.robot_coord[0],self.robot_coord[1]),self.goal_coord)
+        self.planner = PathPlanner(self.obstacles_coord,(self.robot_coord[0],self.robot_coord[1]),self.goal_coord)
 
         self.graph, self.edges = self.planner.build_visibility()
         self.path = self.planner.astar(self.graph)
@@ -87,10 +87,10 @@ class Main:
             i = 0
             while True:
                 self.vision.update()
-                robot = self.vision.robot_pose
+                self.robot_coord = self.vision.robot_pose
 
                 # appeler la navigation locale vers le vecteur courant
-                spLeft, spRight = await self.local_nav.compute(self.node, self.path_rel[i], robot[3])
+                spLeft, spRight = await self.local_nav.compute(self.node, self.path_rel[i], self.robot_coord[3])
                 
                 await self.node.set_variables({
                     "motor.left.target": [int(spLeft)],
