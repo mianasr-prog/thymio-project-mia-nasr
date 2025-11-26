@@ -158,8 +158,8 @@ class Vision:
         }
 
         # Which color belongs to what
-        self.GOAL_COLOR_NAME = "green"
-        self.OBSTACLE_COLOR_NAME = "blue"
+        self.GOAL_COLOR_NAME = "red"
+        self.OBSTACLE_COLOR_NAME = "green"
 
     def _initialize_obstacles(self):
         """
