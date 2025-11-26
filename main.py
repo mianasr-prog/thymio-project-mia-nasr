@@ -47,6 +47,7 @@ class Main:
             (self.robot_coord[0], self.robot_coord[1]),
             self.goal_coord,
             self.robot_coord[2],
+            self.world_points,
             robot_radius=220
         )
 
