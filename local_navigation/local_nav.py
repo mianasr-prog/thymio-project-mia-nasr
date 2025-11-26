@@ -5,7 +5,7 @@ import asyncio
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=40, obst_gain=[6, 4, -2, -6, -8], k_angle=40):
+    def __init__(self, v_nominal=70, obst_gain=[6, 4, -2, -6, -8], k_angle=10):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
@@ -165,6 +165,21 @@ class LocalNavigator:
         for i in range(5):
             speed_left += self.obst_gain[i] * obs[i] // 50
             speed_right += self.obst_gain[i] * obs[4 - i] //50
+
+        BOOST = 20   # tu peux ajuster la valeur selon ce qui marche bien
+
+        # Sensor 0 → côté GAUCHE → boost moteur gauche
+        if obs[0] > 1500:
+            speed_left += BOOST
+            speed_right += BOOST/(1.5)
+
+            print(f"BOOST LEFT +{BOOST} (sensor 0 = {obs[0]})")
+
+        # Sensor 4 → côté DROIT → boost moteur droit
+        if obs[4] > 1500:
+            speed_right += BOOST
+            speed_left += BOOST/(1.5)
+            print(f"BOOST RIGHT +{BOOST} (sensor 4 = {obs[4]})")
 
         # Clamp speeds to valid range
         speed_left = max(0, min(200, speed_left))
