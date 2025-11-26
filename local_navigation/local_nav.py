@@ -103,9 +103,17 @@ class LocalNavigator:
 
         # Otherwise turn in place
         TURN_SPEED = 20
-        if angle_error > 0:
+
+        # When error is near ±180°, the sign can flip due to noise causing oscillation.
+        # Fix: when error magnitude > 90°, always turn in one direction (e.g., right/clockwise)
+        if abs(angle_error) > math.radians(90):
+            # Large error - always turn right (clockwise) to avoid oscillation
+            await self.set_motors(node, TURN_SPEED, -TURN_SPEED)
+        elif angle_error > 0:
+            # Turn left (counter-clockwise)
             await self.set_motors(node, -TURN_SPEED, TURN_SPEED)
         else:
+            # Turn right (clockwise)
             await self.set_motors(node, TURN_SPEED, -TURN_SPEED)
 
         return False

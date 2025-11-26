@@ -636,11 +636,13 @@ class Vision:
         cv2.circle(arena, front_arena, 8, (0, 255, 0), -1)  # Green = front (marker 10)
         cv2.circle(arena, back_arena, 8, (255, 0, 0), -1)   # Blue = back (marker 11)
 
-        # Draw arrow showing robot heading direction (pointing forward from back marker)
+        # Draw arrow showing robot heading direction (pointing forward from back toward front)
+        # Use the actual forward direction (back → front), not the modified heading_deg
+        forward_angle = np.arctan2(dy, dx)  # Actual forward direction (without +180°)
         arrow_length = 60
         arrow_tip = (
-            int(back_arena[0] + arrow_length * np.cos(np.radians(heading_deg))),
-            int(back_arena[1] + arrow_length * np.sin(np.radians(heading_deg)))
+            int(back_arena[0] + arrow_length * np.cos(forward_angle)),
+            int(back_arena[1] + arrow_length * np.sin(forward_angle))
         )
         cv2.arrowedLine(arena, back_arena, arrow_tip, (0, 255, 255), 3)
 
