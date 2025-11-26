@@ -24,6 +24,7 @@ class Vision:
         self._initialize_robot()        # wait for robot markers to be detected
         self._initialize_color()
         self._initialize_obstacles()    # calibrate obstacle detection
+        self._initialize_goal()         # calibrate goal detection
 
         self.obstacles = []  # placeholder structure
         self.goal = None
@@ -327,6 +328,165 @@ class Vision:
                 self.obstacles = []
                 cv2.destroyWindow("Obstacle Calibration")
                 return
+            
+            elif key == ord('q'):  # Q - quit
+                cv2.destroyAllWindows()
+                exit()
+
+    def _initialize_goal(self):
+        """
+        Block until goal is detected or user skips.
+        Allows click-to-calibrate with live mask feedback.
+        """
+        MIN_GOAL_AREA = 50
+        clicks = []
+        
+        print("\n" + "="*50)
+        print("GOAL CALIBRATION")
+        print("="*50)
+        print("Controls:")
+        print("  LEFT-CLICK  → Sample goal color")
+        print("  SPACE       → Accept current detection")
+        print("  R           → Reset clicks and try again")
+        print("  Q           → Quit program")
+        print("="*50 + "\n")
+
+        def detect_with_current_settings(hsv):
+            """Try to detect goal with current HSV settings."""
+            hsv_goal = self.HSV_COLOR_LIBRARY[self.GOAL_COLOR_NAME]
+            
+            if "lower1" in hsv_goal:
+                mask = (cv2.inRange(hsv, hsv_goal["lower1"], hsv_goal["upper1"]) |
+                        cv2.inRange(hsv, hsv_goal["lower2"], hsv_goal["upper2"]))
+            else:
+                mask = cv2.inRange(hsv, hsv_goal["lower"], hsv_goal["upper"])
+            
+            contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            
+            # Filter by area
+            valid_contours = [c for c in contours if cv2.contourArea(c) > MIN_GOAL_AREA]
+            
+            goal_pos = None
+            if valid_contours:
+                c = max(valid_contours, key=cv2.contourArea)
+                (cx, cy), _ = cv2.minEnclosingCircle(c)
+                goal_pos = (int(cx), int(cy))
+            
+            return goal_pos, mask
+
+        def update_hsv_from_clicks():
+            """Compute new HSV bounds from collected clicks."""
+            if len(clicks) == 0:
+                return False
+            
+            clicks_np = np.array(clicks)
+            lower = np.array([
+                max(0, int(clicks_np[:, 0].min() - 10)),
+                max(0, int(clicks_np[:, 1].min() - 50)),
+                max(0, int(clicks_np[:, 2].min() - 50)),
+            ])
+            upper = np.array([
+                min(180, int(clicks_np[:, 0].max() + 10)),
+                min(255, int(clicks_np[:, 1].max() + 50)),
+                min(255, int(clicks_np[:, 2].max() + 50)),
+            ])
+            
+            self.HSV_COLOR_LIBRARY[self.GOAL_COLOR_NAME] = {
+                "lower": lower,
+                "upper": upper
+            }
+            print(f"Updated HSV range: lower={lower}, upper={upper}")
+            return True
+
+        # Mouse callback for clicking
+        click_pos = [None]
+        
+        def mouse_callback(event, x, y, flags, param):
+            if event == cv2.EVENT_LBUTTONDOWN:
+                click_pos[0] = (x, y)
+
+        cv2.namedWindow("Goal Calibration")
+        cv2.setMouseCallback("Goal Calibration", mouse_callback)
+
+        while True:
+            ret, frame = self.cap.read()
+            if not ret:
+                continue
+
+            arena = self.warp_arena(frame)
+            hsv = cv2.cvtColor(arena, cv2.COLOR_BGR2HSV)
+            
+            # Handle click
+            if click_pos[0] is not None:
+                x, y = click_pos[0]
+                if 0 <= y < hsv.shape[0] and 0 <= x < hsv.shape[1]:
+                    hsv_val = hsv[y, x]
+                    clicks.append(hsv_val)
+                    print(f"Click #{len(clicks)} at ({x},{y}) → HSV={hsv_val}")
+                    
+                    # Update HSV settings after each click
+                    if len(clicks) >= 1:
+                        update_hsv_from_clicks()
+                
+                click_pos[0] = None
+
+            # Detect goal with current settings
+            goal_pos, mask = detect_with_current_settings(hsv)
+            
+            # Create display: arena on left, mask on right
+            mask_colored = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
+            
+            # Draw detected goal on arena
+            display_arena = arena.copy()
+            if goal_pos:
+                cv2.circle(display_arena, goal_pos, 15, (0, 255, 0), 3)
+                cv2.circle(display_arena, goal_pos, 8, (0, 255, 0), -1)
+                cv2.putText(display_arena, "GOAL", (goal_pos[0] + 20, goal_pos[1]),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+            
+            # Add status text to arena
+            status_color = (0, 255, 0) if goal_pos else (0, 0, 255)
+            status_text = f"Goal: ({goal_pos[0]}, {goal_pos[1]})" if goal_pos else "Goal: NOT FOUND"
+            cv2.putText(display_arena, status_text, (20, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, status_color, 2)
+            cv2.putText(display_arena, f"Clicks: {len(clicks)}", (20, 60),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 0), 2)
+            
+            # Instructions
+            if goal_pos:
+                cv2.putText(display_arena, "SPACE=Accept | R=Reset", (20, 90),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+            else:
+                cv2.putText(display_arena, "Click on goal to calibrate color", (20, 90),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 0), 2)
+            
+            # Add label to mask view
+            cv2.putText(mask_colored, "Detection Mask", (20, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+            
+            # Combine views side by side
+            combined = np.hstack([display_arena, mask_colored])
+            cv2.imshow("Goal Calibration", combined)
+            
+            key = cv2.waitKey(1) & 0xFF
+            
+            if key == ord(' '):  # SPACE - accept
+                if goal_pos:
+                    self.goal = goal_pos
+                    print(f"\n✓ Goal accepted at {goal_pos}")
+                    cv2.destroyWindow("Goal Calibration")
+                    return
+                else:
+                    print("No goal detected yet. Click to calibrate.")
+            
+            elif key == ord('r'):  # R - reset
+                clicks = []
+                # Reset to default green
+                self.HSV_COLOR_LIBRARY[self.GOAL_COLOR_NAME] = {
+                    "lower": np.array([40, 40, 40]),
+                    "upper": np.array([80, 255, 255])
+                }
+                print("Reset to default settings.")
             
             elif key == ord('q'):  # Q - quit
                 cv2.destroyAllWindows()
