@@ -112,37 +112,57 @@ class Main:
             self.robot_coord = self.vision.robot_pose
             print('vision done')
 
+            # Récupérer les valeurs des capteurs de sol
             await self.node.wait_for_variables({"prox.ground.delta"})
             ground_sensors = self.node.v.prox.ground.delta
 
-            # Vérifie si le robot est soulevé
-            if all(gs == 0 for gs in ground_sensors):
-                # Arrête les moteurs
+            # Tant que le robot est soulevé
+            while all(gs == 0 for gs in ground_sensors):
+                # Arrêt des moteurs
                 await self.node.set_variables({
                     "motor.left.target": [0],
                     "motor.right.target": [0]
                 })
-                print("Robot soulevé, arrêt des moteurs !")
-                await asyncio.sleep(0.1)  # petite pause pour éviter de spammer
-                continue
+                print("Robot soulevé ! Moteurs arrêtés, déconnexion du node...")
 
-            print('calcul si goal reached')
-            # Calcul distance au goal
-            dx = self.goal_coord[0] - self.robot_coord[0]
-            dy = self.goal_coord[1] - self.robot_coord[1]
-            dist_to_goal = (dx**2 + dy**2)**0.5
+                # Déverrouillage du node pour libérer la connexion
+                try:
+                    await self.node.unlock()
+                    print("Node déverrouillé.")
+                except Exception as e:
+                    print(f"Erreur lors du déverrouillage du node : {e}")
 
-            print('dist to goal', dist_to_goal)
-            print('vecteur_a suivre', self.path[i])
+                # Attendre un court instant avant de relire les capteurs
+                await asyncio.sleep(0.5)
+                await self.node.wait_for_variables({"prox.ground.delta"})
+                ground_sensors = self.node.v.prox.ground.delta
 
-            if dist_to_goal < 100:  # seuil de 50 mm
-                # Arrête les moteurs et reste bloqué ici
-                await self.node.set_variables({
-                    "motor.left.target": [0],
-                    "motor.right.target": [0]
-                })
-                print("Objectif atteint ! Vitesse à 0.")
-                break
+            # Une fois reposé
+            print("Robot reposé. Prêt pour le prochain test !")
+
+            # Verrouiller à nouveau le node pour le prochain run
+            try:
+                await self.node.lock()
+                print("Node verrouillé, robot prêt à repartir.")
+            except Exception as e:
+                print(f"Impossible de verrouiller le node : {e}")
+                    print('calcul si goal reached')
+                    # Calcul distance au goal
+                    dx = self.goal_coord[0] - self.robot_coord[0]
+                    dy = self.goal_coord[1] - self.robot_coord[1]
+                    dist_to_goal = (dx**2 + dy**2)**0.5
+
+                    print('dist to goal', dist_to_goal)
+                    print('vecteur_a suivre', self.path[i])
+
+                    if dist_to_goal < 100:  # seuil de 50 mm
+                        # Arrête les moteurs et reste bloqué ici
+                        await self.node.set_variables({
+                            "motor.left.target": [0],
+                            "motor.right.target": [0]
+                        })
+                        print("Objectif atteint ! Vitesse à 0.")
+                        break
                 
             print('debut checkpoint change?')
             # distance between checkpoint and robot
