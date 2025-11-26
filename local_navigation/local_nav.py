@@ -124,11 +124,15 @@ class LocalNavigator:
         """
         Block until robot is placed back on ground.
         Stops motors and unlocks node while lifted.
+        
+        Returns:
+            True if robot was lifted and placed back (path needs recomputation),
+            False if robot was never lifted.
         """
         is_lifted = await self.check_robot_lifted(node)
         
         if not is_lifted:
-            return  # Robot is on ground, nothing to do
+            return False  # Robot is on ground, nothing to do
         
         # Robot is lifted - stop motors
         await self.stop_motors(node)
@@ -148,7 +152,7 @@ class LocalNavigator:
             ground_sensors = node.v.prox.ground.delta
             is_lifted = all(gs == 0 for gs in ground_sensors)
         
-        print("Robot back on ground!")
+        print("Robot back on ground! Recomputing path...")
         
         # Re-lock node
         try:
@@ -156,6 +160,12 @@ class LocalNavigator:
             print("Node locked, ready to continue.")
         except Exception as e:
             print(f"Error locking node: {e}")
+        
+        # Reset alignment flag so robot realigns to new path
+        self.initial_alignment_done = False
+        self.current_waypoint_idx = 0
+        
+        return True  # Signal that path needs to be recomputed
 
     # ---------------------------------------------------------
     # MOTOR CONTROL
