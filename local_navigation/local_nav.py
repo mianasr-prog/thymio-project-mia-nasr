@@ -136,8 +136,9 @@ class LocalNavigator:
         """
         await node.wait_for_variables({"prox.ground.delta"})
         ground_sensors = list(node.v.prox.ground.delta)
-        # Robot is lifted if ALL ground sensors read below threshold (typically 0 when lifted)
-        LIFTED_THRESHOLD = 100  # Sensors read ~0 when lifted, higher values on ground
+        # Robot is lifted if ALL ground sensors read below threshold
+        # Dark surfaces read ~20-30, lifted reads ~0-5
+        LIFTED_THRESHOLD = 10
         is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
         if is_lifted:
             print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
@@ -167,7 +168,7 @@ class LocalNavigator:
         
         # Wait until robot is placed back down
         # Keep node locked so we can read sensors
-        LIFTED_THRESHOLD = 100
+        LIFTED_THRESHOLD = 10  # Dark surfaces ~20-30, lifted ~0-5
         while is_lifted:
             # Keep vision display alive while waiting
             if vision is not None:
