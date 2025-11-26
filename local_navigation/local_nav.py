@@ -286,6 +286,9 @@ class LocalNavigator:
             aligned = await self.initial_align(node, robot_pose, path)
             if aligned:
                 self.initial_alignment_done = True
+                # Skip waypoint 0 (starting position) - start navigating to waypoint 1
+                self.current_waypoint_idx = 1
+                print(f"Starting navigation from waypoint 1")
             else:
                 return "aligning"
 
