@@ -1,39 +1,220 @@
 # local_nav.py
 import math
+import asyncio
+
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=20, obst_gain=[6,4,-2,-6,-8], k_angle=80):
+    def __init__(self, v_nominal=20, obst_gain=[6, 4, -2, -6, -8], k_angle=80):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
-
-
-    async def compute(self, node, goal_vector, heading):
-        # attendre variables
-
         
+        # Navigation state
+        self.current_waypoint_idx = 0
+        self.waypoint_threshold = 30  # mm - distance to consider waypoint reached
+        self.goal_threshold = 100     # mm - distance to consider goal reached
 
+    # ---------------------------------------------------------
+    # DISTANCE & GEOMETRY
+    # ---------------------------------------------------------
+    def distance_to_point(self, robot_pos, target_pos):
+        """Calculate Euclidean distance between robot and a target point."""
+        dx = target_pos[0] - robot_pos[0]
+        dy = target_pos[1] - robot_pos[1]
+        return math.sqrt(dx**2 + dy**2)
+
+    def vector_to_point(self, robot_pos, target_pos):
+        """Calculate vector from robot to target point."""
+        dx = target_pos[0] - robot_pos[0]
+        dy = target_pos[1] - robot_pos[1]
+        return (dx, dy)
+
+    # ---------------------------------------------------------
+    # WAYPOINT MANAGEMENT
+    # ---------------------------------------------------------
+    def reset_waypoints(self):
+        """Reset waypoint index to start of path."""
+        self.current_waypoint_idx = 0
+
+    def get_current_waypoint(self, path):
+        """Get the current target waypoint from the path."""
+        if not path or self.current_waypoint_idx >= len(path):
+            return None
+        return path[self.current_waypoint_idx]
+
+    def update_waypoint(self, robot_pos, path):
+        """
+        Check if robot reached current waypoint and advance to next.
+        Returns True if waypoint was advanced.
+        """
+        if not path or self.current_waypoint_idx >= len(path):
+            return False
+        
+        current_target = path[self.current_waypoint_idx]
+        dist = self.distance_to_point(robot_pos, current_target)
+        
+        if dist < self.waypoint_threshold:
+            self.current_waypoint_idx += 1
+            print(f"Waypoint {self.current_waypoint_idx - 1} reached! Moving to waypoint {self.current_waypoint_idx}")
+            return True
+        return False
+
+    def is_goal_reached(self, robot_pos, goal_pos):
+        """Check if robot has reached the final goal."""
+        dist = self.distance_to_point(robot_pos, goal_pos)
+        return dist < self.goal_threshold
+
+    # ---------------------------------------------------------
+    # ROBOT STATE CHECKS
+    # ---------------------------------------------------------
+    async def check_robot_lifted(self, node):
+        """
+        Check if robot is lifted (all ground sensors read 0).
+        Returns True if robot is lifted.
+        """
+        await node.wait_for_variables({"prox.ground.delta"})
+        ground_sensors = node.v.prox.ground.delta
+        return all(gs == 0 for gs in ground_sensors)
+
+    async def wait_until_grounded(self, node):
+        """
+        Block until robot is placed back on ground.
+        Stops motors and unlocks node while lifted.
+        """
+        is_lifted = await self.check_robot_lifted(node)
+        
+        if not is_lifted:
+            return  # Robot is on ground, nothing to do
+        
+        # Robot is lifted - stop motors
+        await self.stop_motors(node)
+        print("Robot lifted! Motors stopped.")
+        
+        # Unlock node while waiting
+        try:
+            await node.unlock()
+            print("Node unlocked.")
+        except Exception as e:
+            print(f"Error unlocking node: {e}")
+        
+        # Wait until robot is placed back down
+        while is_lifted:
+            await asyncio.sleep(0.5)
+            await node.wait_for_variables({"prox.ground.delta"})
+            ground_sensors = node.v.prox.ground.delta
+            is_lifted = all(gs == 0 for gs in ground_sensors)
+        
+        print("Robot back on ground!")
+        
+        # Re-lock node
+        try:
+            await node.lock()
+            print("Node locked, ready to continue.")
+        except Exception as e:
+            print(f"Error locking node: {e}")
+
+    # ---------------------------------------------------------
+    # MOTOR CONTROL
+    # ---------------------------------------------------------
+    async def stop_motors(self, node):
+        """Stop both motors."""
+        await node.set_variables({
+            "motor.left.target": [0],
+            "motor.right.target": [0]
+        })
+
+    async def set_motors(self, node, speed_left, speed_right):
+        """Set motor speeds."""
+        await node.set_variables({
+            "motor.left.target": [int(speed_left)],
+            "motor.right.target": [int(speed_right)]
+        })
+
+    # ---------------------------------------------------------
+    # NAVIGATION COMPUTE
+    # ---------------------------------------------------------
+    async def compute(self, node, goal_vector, heading):
+        """
+        Compute motor speeds based on goal direction and obstacle avoidance.
+        
+        Args:
+            node: Thymio node
+            goal_vector: (dx, dy) vector pointing to target
+            heading: Robot heading in radians
+            
+        Returns:
+            (speed_left, speed_right) tuple
+        """
+        # Get proximity sensor values
         await node.wait_for_variables({"prox.horizontal"})
         obs = node.v.prox.horizontal[:5]
 
+        # Calculate angle to goal
         goal_angle = math.atan2(goal_vector[1], goal_vector[0])
 
-        # erreur angulaire
-        angle_error = (goal_angle - heading + math.pi) % (2*math.pi) - math.pi
+        # Angular error (normalized to [-pi, pi])
+        angle_error = (goal_angle - heading + math.pi) % (2 * math.pi) - math.pi
         steering = self.k_angle * angle_error
 
-        print('vitesse nominal', self.v_nominal)
-        print('steering', steering)
-        spLeft = self.v_nominal - steering
-        spRight = self.v_nominal + steering
+        # Base speeds with steering
+        speed_left = self.v_nominal - steering
+        speed_right = self.v_nominal + steering
 
-        # ajustement obstacles
+        # Obstacle avoidance adjustment
         for i in range(5):
-            spLeft  += self.obst_gain[i] * obs[i] // 100
-            spRight += self.obst_gain[i] * obs[4-i] // 100
+            speed_left += self.obst_gain[i] * obs[i] // 100
+            speed_right += self.obst_gain[i] * obs[4 - i] // 100
 
-        spLeft  = max(0, min(200, spLeft))
-        spRight = max(0, min(200, spRight))
+        # Clamp speeds to valid range
+        speed_left = max(0, min(200, speed_left))
+        speed_right = max(0, min(200, speed_right))
 
-        return int(spLeft), int(spRight)
+        return int(speed_left), int(speed_right)
+
+    async def navigate_step(self, node, robot_pose, path, goal_pos):
+        """
+        Perform one navigation step: update waypoint, compute speeds, set motors.
+        
+        Args:
+            node: Thymio node
+            robot_pose: (x, y, heading_deg) robot position and heading
+            path: List of waypoints [(x, y), ...]
+            goal_pos: Final goal position (x, y)
+            
+        Returns:
+            'goal_reached' if at goal, 'navigating' otherwise
+        """
+        robot_pos = (robot_pose[0], robot_pose[1])
+        heading_rad = math.radians(robot_pose[2])
+        
+        # Check if goal reached
+        if self.is_goal_reached(robot_pos, goal_pos):
+            await self.stop_motors(node)
+            print("Goal reached!")
+            return 'goal_reached'
+        
+        # Update waypoint if needed
+        self.update_waypoint(robot_pos, path)
+        
+        # Get current target waypoint
+        target = self.get_current_waypoint(path)
+        if target is None:
+            # Path complete but goal not reached - head directly to goal
+            target = goal_pos
+        
+        # Calculate vector to target
+        goal_vector = self.vector_to_point(robot_pos, target)
+        dist_to_target = self.distance_to_point(robot_pos, target)
+        
+        # Debug output
+        print(f"Robot: ({robot_pos[0]:.1f}, {robot_pos[1]:.1f}), Heading: {robot_pose[2]:.1f}°")
+        print(f"Target WP{self.current_waypoint_idx}: ({target[0]:.1f}, {target[1]:.1f}), Dist: {dist_to_target:.1f}")
+        
+        # Compute and set motor speeds
+        speed_left, speed_right = await self.compute(node, goal_vector, heading_rad)
+        print(f"Motors: L={speed_left}, R={speed_right}\n")
+        
+        await self.set_motors(node, speed_left, speed_right)
+        
+        return 'navigating'
