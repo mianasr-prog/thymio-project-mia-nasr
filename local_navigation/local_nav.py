@@ -5,7 +5,7 @@ import asyncio
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=110, obst_gain=[6, 4, -2, -6, -8], k_angle=10):
+    def __init__(self, v_nominal=130, obst_gain=[6, 4, -2, -6, -8], k_angle=10):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
@@ -137,10 +137,10 @@ class LocalNavigator:
         # Wait for fresh variable values
         await node.wait_for_variables({"prox.ground.reflected"})
         
-        ground_sensors = list(node.v.prox.ground.reflected)
+        ground_sensors = node.v.prox.ground.reflected[:2]
         # Robot is lifted if ALL ground sensors read below threshold
         # On ground: ~900+, lifted: near 0
-        LIFTED_THRESHOLD = 100
+        LIFTED_THRESHOLD = 3
         is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
         if is_lifted:
             print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
