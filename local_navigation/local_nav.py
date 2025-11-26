@@ -141,7 +141,7 @@ class LocalNavigator:
     async def wait_until_grounded(self, node, vision=None):
         """
         Block until robot is placed back on ground.
-        Stops motors and unlocks node while lifted.
+        Stops motors while lifted, keeps node locked to monitor sensors.
         
         Args:
             node: Thymio node
@@ -158,16 +158,10 @@ class LocalNavigator:
         
         # Robot is lifted - stop motors
         await self.stop_motors(node)
-        print("Robot lifted! Motors stopped.")
-        
-        # Unlock node while waiting
-        try:
-            await node.unlock()
-            print("Node unlocked.")
-        except Exception as e:
-            print(f"Error unlocking node: {e}")
+        print("Robot lifted! Motors stopped. Waiting to be placed back...")
         
         # Wait until robot is placed back down
+        # Keep node locked so we can read sensors
         while is_lifted:
             # Keep vision display alive while waiting
             if vision is not None:
@@ -179,13 +173,6 @@ class LocalNavigator:
             is_lifted = all(gs == 0 for gs in ground_sensors)
         
         print("Robot back on ground! Recomputing path...")
-        
-        # Re-lock node
-        try:
-            await node.lock()
-            print("Node locked, ready to continue.")
-        except Exception as e:
-            print(f"Error locking node: {e}")
         
         # Reset alignment flag so robot realigns to new path
         self.initial_alignment_done = False

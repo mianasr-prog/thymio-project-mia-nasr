@@ -84,6 +84,18 @@ class Main:
 
         return True
 
+    async def cleanup(self):
+        """Stop motors and unlock node on exit."""
+        print("\nCleaning up...")
+        try:
+            if hasattr(self, 'node') and self.node:
+                await self.local_nav.stop_motors(self.node)
+                print("Motors stopped.")
+                await self.node.unlock()
+                print("Node unlocked.")
+        except Exception as e:
+            print(f"Cleanup error: {e}")
+
     async def run(self):
         """Main navigation loop."""
         if not await self.connect_robot():
@@ -91,69 +103,75 @@ class Main:
             
         print("Starting navigation loop...")
 
-        while True:
-            # Update vision
-            self.vision.update()
-            self.robot_coord = self.vision.robot_pose
-            
-            if not self.robot_coord:
-                print("Lost robot tracking, waiting...")
-                await asyncio.sleep(0.1)
-                continue
-
-            # Update visualization
-            self.vision.set_current_waypoint(self.local_nav.current_waypoint_idx)
-
-            # Check if robot is lifted - if so, recompute path when placed back
-            was_lifted = await self.local_nav.wait_until_grounded(self.node, self.vision)
-            
-            if was_lifted:
-                # Robot was moved - wait for stabilization before recomputing path
-                print("Waiting 2 seconds for robot to stabilize...")
-                for _ in range(20):  # 20 x 0.1s = 2 seconds
-                    self.vision.update()  # Keep display alive
-                    await asyncio.sleep(0.1)
-                
-                # Recompute path from new position
+        try:
+            while True:
+                # Update vision
                 self.vision.update()
                 self.robot_coord = self.vision.robot_pose
                 
                 if not self.robot_coord:
-                    print("Cannot detect robot after placement, waiting...")
+                    print("Lost robot tracking, waiting...")
                     await asyncio.sleep(0.1)
                     continue
+
+                # Update visualization
+                self.vision.set_current_waypoint(self.local_nav.current_waypoint_idx)
+
+                # Check if robot is lifted - if so, recompute path when placed back
+                was_lifted = await self.local_nav.wait_until_grounded(self.node, self.vision)
                 
-                print(f"Recomputing path from new position: {self.robot_coord}")
-                
-                # Recompute path from current position to goal
-                self.planner = PathPlanner(
-                    self.obstacles_coord,
-                    (self.robot_coord[0], self.robot_coord[1]),
-                    self.goal_coord,
-                    self.robot_coord[2],
-                    self.world_points,
-                    robot_radius=220
+                if was_lifted:
+                    # Robot was moved - wait for stabilization before recomputing path
+                    print("Waiting 2 seconds for robot to stabilize...")
+                    for _ in range(20):  # 20 x 0.1s = 2 seconds
+                        self.vision.update()  # Keep display alive
+                        await asyncio.sleep(0.1)
+                    
+                    # Recompute path from new position
+                    self.vision.update()
+                    self.robot_coord = self.vision.robot_pose
+                    
+                    if not self.robot_coord:
+                        print("Cannot detect robot after placement, waiting...")
+                        await asyncio.sleep(0.1)
+                        continue
+                    
+                    print(f"Recomputing path from new position: {self.robot_coord}")
+                    
+                    # Recompute path from current position to goal
+                    self.planner = PathPlanner(
+                        self.obstacles_coord,
+                        (self.robot_coord[0], self.robot_coord[1]),
+                        self.goal_coord,
+                        self.robot_coord[2],
+                        self.world_points,
+                        robot_radius=220
+                    )
+                    self.graph, self.edges = self.planner.build_visibility()
+                    self.path = self.planner.astar(self.graph, self.edges)
+                    print(f"New path computed: {len(self.path)} waypoints")
+                    
+                    self.planner.draw(self.edges, self.path)
+                    self.vision.set_global_path(self.path)
+
+                # Perform one navigation step
+                status = await self.local_nav.navigate_step(
+                    self.node,
+                    self.robot_coord,
+                    self.path,
+                    self.goal_coord
                 )
-                self.graph, self.edges = self.planner.build_visibility()
-                self.path = self.planner.astar(self.graph, self.edges)
-                print(f"New path computed: {len(self.path)} waypoints")
-                
-                self.planner.draw(self.edges, self.path)
-                self.vision.set_global_path(self.path)
 
-            # Perform one navigation step
-            status = await self.local_nav.navigate_step(
-                self.node,
-                self.robot_coord,
-                self.path,
-                self.goal_coord
-            )
+                if status == 'goal_reached':
+                    print("Navigation complete!")
+                    break
 
-            if status == 'goal_reached':
-                print("Navigation complete!")
-                break
-
-            await asyncio.sleep(0.1)  # 100ms update rate
+                await asyncio.sleep(0.1)  # 100ms update rate
+        
+        except KeyboardInterrupt:
+            print("\nCtrl+C pressed!")
+        finally:
+            await self.cleanup()
 
 
 if __name__ == "__main__":
