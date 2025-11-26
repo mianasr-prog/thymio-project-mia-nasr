@@ -96,7 +96,7 @@ class LocalNavigator:
         print(f"[Initial Align] Angle error: {math.degrees(angle_error):.1f}°")
         
         # If nearly aligned (within 5 degrees) → stop & finish
-        if abs(angle_error) < math.radians(5):
+        if abs(angle_error) < math.radians(15):
             await self.stop_motors(node)
             print("[Initial Align] Alignment complete.")
             return True
