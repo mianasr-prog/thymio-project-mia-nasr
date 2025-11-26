@@ -72,15 +72,21 @@ class LocalNavigator:
             return True  # nothing to align to
 
         robot_pos = (robot_pose[0], robot_pose[1])
-        heading_rad = math.radians(robot_pose[2])
+        heading_rad = math.radians(robot_pose[2]) 
 
         # First waypoint
-        target = path[0]
+        target = target = path[1] 
 
         # Compute angle to WP
         dx = target[0] - robot_pos[0]
         dy = target[1] - robot_pos[1]
+        print('x :',dx)
+        print('y :', dy)
+
+        
         target_angle = math.atan2(dy, dx)
+        print('target angle :', target_angle)
+        print('heading inverse :', heading_rad)
 
         # Angular error normalized [-pi, pi]
         angle_error = (target_angle - heading_rad + math.pi) % (2*math.pi) - math.pi
@@ -88,13 +94,13 @@ class LocalNavigator:
         print(f"[Initial Align] Angle error: {math.degrees(angle_error):.1f}°")
 
         # If nearly aligned → stop & finish
-        if abs(angle_error) < math.radians(5):
+        if abs(angle_error)-180 < math.radians(5):
             await self.stop_motors(node)
             print("[Initial Align] Alignment complete.")
             return True
 
         # Otherwise turn in place
-        TURN_SPEED = 60
+        TURN_SPEED = 20
         if angle_error > 0:
             await self.set_motors(node, -TURN_SPEED, TURN_SPEED)
         else:
@@ -239,14 +245,14 @@ class LocalNavigator:
         """
 
         # --- INITIAL ALIGNMENT DONE ONCE ---
-        #if not self.initial_alignment_done:
-        #    aligned = await self.initial_align(node, robot_pose, path)
-         #   if aligned:
-         #       self.initial_alignment_done = True
-         #   else:
-         #       return "aligning"
+        if not self.initial_alignment_done:
+            aligned = await self.initial_align(node, robot_pose, path)
+            if aligned:
+                self.initial_alignment_done = True
+            else:
+                return "aligning"
 
-         
+
         robot_pos = (robot_pose[0], robot_pose[1])
         heading_rad = math.radians(robot_pose[2])
         
@@ -256,8 +262,10 @@ class LocalNavigator:
             print("Goal reached!")
             return 'goal_reached'
         
-        # Update waypoint if needed
-        self.update_waypoint(robot_pos, path)
+
+        # Update waypoint only AFTER initial alignment
+        if self.initial_alignment_done:
+            self.update_waypoint(robot_pos, path)
         
         # Get current target waypoint
         target = self.get_current_waypoint(path)
