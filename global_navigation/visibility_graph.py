@@ -15,7 +15,7 @@ class PathPlanner:
 
         # ---- WORLD / ARENA SETUP ----
         self.world = world
-        self.arena = Polygon([world[i] for i in sorted(world)]).buffer(-robot_radius)
+        self.arena = Polygon([world[i] for i in sorted(world)])
 
         # ---------------------------------
 
@@ -66,7 +66,7 @@ class PathPlanner:
         return graph, edges
 
 
-    def astar(self, graph):
+    def astar(self, graph,edges):
         start, goal = 0, len(self.points)-1
         pq = [(0, start)]
         cost = {start: 0}
@@ -113,6 +113,48 @@ class PathPlanner:
 
         except KeyError:
             print("\n No valid path found: goal is unreachable.")
+            # ---- ALWAYS DRAW ARENA ----
+            ax, ay = self.arena.exterior.xy
+            plt.plot(ax, ay, 'blue', linewidth=3, label='Arena Boundary')
+
+            ix, iy = self.arena.exterior.xy
+            plt.plot(ix, iy, 'cyan', linestyle='--', linewidth=2, label='Safe Zone')
+
+            # ---- DRAW OBSTACLES ----
+            for poly in self.obstacles:
+                x, y = poly.exterior.xy
+                plt.fill(x, y, 'black')
+
+            for poly in self.inflated:
+                x, y = poly.exterior.xy
+                plt.plot(x, y, 'gray', linestyle="--")
+
+            # ---- DRAW START + GOAL ----
+            plt.scatter(*self.goal, color='blue', s=200)
+            plt.text(self.goal[0]+50, self.goal[1],'Goal',fontsize=12,fontweight='bold')
+
+            plt.scatter(*self.start, color='green', s=200)
+            plt.text(self.start[0]+50, self.start[1],'Start',fontsize=12,fontweight='bold')
+
+            # Draw robot heading arrow
+            theta = math.radians(self.heading)
+            dx = math.cos(theta) * self.robot_radius
+            dy = math.sin(theta) * self.robot_radius
+            plt.quiver(self.start[0], self.start[1], dx, dy, angles='xy', scale_units='xy',
+                    scale=1, color='red', width=0.0031)
+
+                    # ---- STYLE & AXES ----
+            plt.axis('equal')
+            plt.gca().invert_yaxis()
+            plt.xlabel('X (mm) - Left to Right', fontsize=14, fontweight='bold')
+            plt.ylabel('Y (mm) - Top to Bottom', fontsize=14, fontweight='bold')
+            plt.title('Global Path Planning', fontsize=16, fontweight='bold')
+            plt.grid(True, alpha=0.3)
+
+            # Interactive update
+            plt.ion()
+            plt.show(block=False)
+            plt.pause(100)
             return None
 
 
