@@ -14,7 +14,7 @@ class LocalNavigator:
         
         # Navigation state
         self.current_waypoint_idx = 0
-        self.waypoint_threshold = 30  # mm - distance to consider waypoint reached
+        self.waypoint_threshold = 60  # mm - distance to consider waypoint reached
         self.goal_threshold = 100     # mm - distance to consider goal reached
 
     # ---------------------------------------------------------
