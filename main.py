@@ -105,13 +105,14 @@ class Main:
             self.vision.set_current_waypoint(self.local_nav.current_waypoint_idx)
 
             # Check if robot is lifted - if so, recompute path when placed back
-            was_lifted = await self.local_nav.wait_until_grounded(self.node)
+            was_lifted = await self.local_nav.wait_until_grounded(self.node, self.vision)
             
             if was_lifted:
-
                 # Robot was moved - wait for stabilization before recomputing path
                 print("Waiting 2 seconds for robot to stabilize...")
-                await asyncio.sleep(2)
+                for _ in range(20):  # 20 x 0.1s = 2 seconds
+                    self.vision.update()  # Keep display alive
+                    await asyncio.sleep(0.1)
                 
                 # Recompute path from new position
                 self.vision.update()

@@ -122,10 +122,14 @@ class LocalNavigator:
         ground_sensors = node.v.prox.ground.delta
         return all(gs == 0 for gs in ground_sensors)
 
-    async def wait_until_grounded(self, node):
+    async def wait_until_grounded(self, node, vision=None):
         """
         Block until robot is placed back on ground.
         Stops motors and unlocks node while lifted.
+        
+        Args:
+            node: Thymio node
+            vision: Optional Vision object to keep display alive while waiting
         
         Returns:
             True if robot was lifted and placed back (path needs recomputation),
@@ -149,6 +153,10 @@ class LocalNavigator:
         
         # Wait until robot is placed back down
         while is_lifted:
+            # Keep vision display alive while waiting
+            if vision is not None:
+                vision.update()
+            
             await asyncio.sleep(0.5)
             await node.wait_for_variables({"prox.ground.delta"})
             ground_sensors = node.v.prox.ground.delta
