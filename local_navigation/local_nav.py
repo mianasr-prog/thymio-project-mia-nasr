@@ -239,12 +239,14 @@ class LocalNavigator:
         """
 
         # --- INITIAL ALIGNMENT DONE ONCE ---
-        if not self.initial_alignment_done:
-            aligned = await self.initial_align(node, robot_pose, path)
-            if aligned:
-                self.initial_alignment_done = True
-            else:
-                return "aligning"
+        #if not self.initial_alignment_done:
+        #    aligned = await self.initial_align(node, robot_pose, path)
+         #   if aligned:
+         #       self.initial_alignment_done = True
+         #   else:
+         #       return "aligning"
+
+         
         robot_pos = (robot_pose[0], robot_pose[1])
         heading_rad = math.radians(robot_pose[2])
         
