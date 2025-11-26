@@ -281,8 +281,8 @@ class LocalNavigator:
 
 
         robot_pos = (robot_pose[0], robot_pose[1])
-        # Note: robot_pose[2] has +180° offset from vision.py, so we subtract it back
-        heading_rad = math.radians(robot_pose[2]) - math.pi
+        # Use raw heading - the compute() steering was designed to work with the +180° offset
+        heading_rad = math.radians(robot_pose[2])
         
         # Check if goal reached
         if self.is_goal_reached(robot_pos, goal_pos):
