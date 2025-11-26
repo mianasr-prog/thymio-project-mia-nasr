@@ -134,6 +134,8 @@ class LocalNavigator:
         Check if robot is lifted (all ground sensors read very low values).
         Returns True if robot is lifted.
         """
+        # Wait for fresh variable values
+        await node.wait_for_variables({"prox.ground.reflected"})
         
         ground_sensors = list(node.v.prox.ground.reflected)
         # Robot is lifted if ALL ground sensors read below threshold
