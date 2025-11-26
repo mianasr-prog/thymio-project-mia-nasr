@@ -104,7 +104,7 @@ class LocalNavigator:
             return True
 
         # Otherwise turn in place
-        TURN_SPEED = 20
+        TURN_SPEED = 80
 
         # When error is near ±180°, the sign can flip due to noise causing oscillation.
         # Fix: when error magnitude > 160°, always turn in one direction to avoid oscillation
