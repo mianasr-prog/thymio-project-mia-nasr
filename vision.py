@@ -22,6 +22,7 @@ class Vision:
         print("Initializing vision…")
         self.H = None
         self._initialize_homography()   # compute H when markers are detected
+        self._initialize_robot()        # wait for robot markers to be detected
         self._initialize_color()
 
         self.obstacles = []  # placeholder structure
@@ -82,6 +83,57 @@ class Vision:
                 wld_pts = np.float32([self.world_points[i] for i in [0, 1, 2, 3]])
                 self.H, _ = cv2.findHomography(img_pts, wld_pts)
                 cv2.destroyWindow("Init Arena Markers")
+                return
+
+            if cv2.waitKey(1) & 0xFF == ord('q'):
+                exit()
+
+    def _initialize_robot(self):
+        """Block until robot markers (front=10, back=11) are detected."""
+        REQUIRED = [self.robot_id, 11]  # front and back markers
+
+        while True:
+            ret, frame = self.cap.read()
+            if not ret:
+                continue
+
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            corners, ids, _ = self.detector.detectMarkers(gray)
+
+            detected = []
+            marker_positions = {}
+
+            if ids is not None:
+                ids_flat = ids.flatten()
+
+                for i, mid in enumerate(ids_flat):
+                    c = corners[i][0]
+                    cx, cy = np.mean(c, axis=0)
+
+                    # Draw detected marker
+                    cv2.polylines(frame, [c.astype(int)], True, (0, 255, 0), 2)
+                    cv2.putText(frame, str(mid), (int(cx), int(cy)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+
+                    if mid in REQUIRED and mid not in detected:
+                        detected.append(mid)
+                        marker_positions[mid] = (cx, cy)
+
+            missing = [m for m in REQUIRED if m not in detected]
+
+            cv2.putText(frame, f"Robot markers found: {detected}", (20, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+            cv2.putText(frame, f"Missing: {missing}", (20, 60),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+            cv2.putText(frame, "Place robot in arena (markers 10 & 11 visible)", (20, 90),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 0), 2)
+
+            cv2.imshow("Init Robot Detection", frame)
+
+            # Both robot markers found
+            if len(detected) == 2 and all(m in marker_positions for m in REQUIRED):
+                print("Robot markers detected. Initialization complete.")
+                cv2.destroyWindow("Init Robot Detection")
                 return
 
             if cv2.waitKey(1) & 0xFF == ord('q'):
@@ -318,10 +370,10 @@ class Vision:
         wx, wy = front_world
 
         # Calculate heading using world coordinates
-        # Direction vector from back to front (inverted to fix 180° error)
-        dx = back_world[0] - front_world[0]
-        dy = back_world[1] - front_world[1]
-        heading_deg = (np.degrees(np.arctan2(dy, dx)) + 360) % 360
+        dx = front_world[0] - back_world[0]
+        dy = front_world[1] - back_world[1]
+        # Add 180° to fix direction (robot was going opposite direction)
+        heading_deg = (np.degrees(np.arctan2(dy, dx)) + 180) % 360
 
         # For drawing, convert world coords back to arena pixels
         front_arena = (int(front_world[0]), int(front_world[1]))
