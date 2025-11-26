@@ -67,34 +67,36 @@ class LocalNavigator:
         return dist < self.goal_threshold
     
     async def initial_align(self, node, robot_pose, path):
-        """Rotate robot until aligned with the first waypoint."""
-        if not path:
+        """Rotate robot until aligned with the next waypoint to navigate to."""
+        if not path or len(path) < 2:
             return True  # nothing to align to
-
+        
         robot_pos = (robot_pose[0], robot_pose[1])
-        heading_rad = math.radians(robot_pose[2]) 
-
-        # First waypoint
-        target = target = path[1] 
-
-        # Compute angle to WP
+        heading_rad = math.radians(robot_pose[2])
+        
+        # Target is the next waypoint to navigate to
+        # path[0] is typically the start position, so we align to path[1] initially
+        # After that, align to current_waypoint_idx + 1 if available
+        target_idx = max(1, self.current_waypoint_idx + 1)
+        if target_idx >= len(path):
+            target_idx = len(path) - 1
+        target = path[target_idx]
+        
+        # Compute angle to target waypoint
         dx = target[0] - robot_pos[0]
         dy = target[1] - robot_pos[1]
-        print('x :',dx)
-        print('y :', dy)
-
         
         target_angle = math.atan2(dy, dx)
-        print('target angle :', target_angle)
-        print('heading inverse :', heading_rad)
-
-        # Angular error normalized [-pi, pi]
-        angle_error = (target_angle - heading_rad + math.pi) % (2*math.pi) - math.pi
-
+        
+        # Angular error normalized to [-pi, pi]
+        angle_error = (target_angle - heading_rad + math.pi) % (2 * math.pi) - math.pi
+        
+        print(f"[Initial Align] Target WP{target_idx}: ({target[0]:.1f}, {target[1]:.1f})")
+        print(f"[Initial Align] Heading: {math.degrees(heading_rad):.1f}°, Target angle: {math.degrees(target_angle):.1f}°")
         print(f"[Initial Align] Angle error: {math.degrees(angle_error):.1f}°")
-
-        # If nearly aligned → stop & finish
-        if abs(angle_error)-180 < math.radians(5):
+        
+        # If nearly aligned (within 5 degrees) → stop & finish
+        if abs(angle_error) < math.radians(5):
             await self.stop_motors(node)
             print("[Initial Align] Alignment complete.")
             return True
