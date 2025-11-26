@@ -10,6 +10,7 @@ class LocalNavigator:
         self.obst_gain = obst_gain
         self.k_angle = k_angle
         self.initial_alignment_done = False
+        self.committed_turn_direction = None  # 'left' or 'right' - locks turn direction during alignment
         
         # Navigation state
         self.current_waypoint_idx = 0
@@ -100,22 +101,27 @@ class LocalNavigator:
         # If nearly aligned (within 15 degrees) → stop & finish
         if abs(angle_error) < math.radians(15):
             await self.stop_motors(node)
+            self.committed_turn_direction = None  # Reset for next alignment
             print("[Initial Align] Alignment complete.")
             return True
 
         # Otherwise turn in place
         TURN_SPEED = 80
 
-        # When error is near ±180°, the sign can flip due to noise causing oscillation.
-        # Fix: when error magnitude > 160°, always turn in one direction to avoid oscillation
-        if abs(angle_error) > math.radians(160):
-            # Very large error (near 180°) - always turn right to avoid oscillation
-            await self.set_motors(node, TURN_SPEED, -TURN_SPEED)
-        elif angle_error > 0:
-            # Turn left (counter-clockwise)
+        # Commit to a turn direction and stick with it to avoid oscillation
+        # Only choose direction on first iteration, then keep it until aligned
+        if self.committed_turn_direction is None:
+            # Choose the shorter turn direction based on current error
+            if angle_error > 0:
+                self.committed_turn_direction = 'left'
+            else:
+                self.committed_turn_direction = 'right'
+            print(f"[Initial Align] Committed to turning {self.committed_turn_direction}")
+        
+        # Execute the committed turn direction
+        if self.committed_turn_direction == 'left':
             await self.set_motors(node, -TURN_SPEED, TURN_SPEED)
         else:
-            # Turn right (clockwise)
             await self.set_motors(node, TURN_SPEED, -TURN_SPEED)
 
         return False
@@ -184,6 +190,7 @@ class LocalNavigator:
         # Reset alignment flag so robot realigns to new path
         self.initial_alignment_done = False
         self.current_waypoint_idx = 0
+        self.committed_turn_direction = None  # Reset turn direction for new alignment
         
         return True  # Signal that path needs to be recomputed
 
