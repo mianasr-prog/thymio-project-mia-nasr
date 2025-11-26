@@ -176,7 +176,7 @@ class PathPlanner:
 
         # Interactive update
         plt.ion()
-        plt.show(Block=False)
+        plt.show(block=False)
         plt.pause(0.001)
 
 
