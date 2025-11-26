@@ -72,7 +72,9 @@ class LocalNavigator:
             return True  # nothing to align to
         
         robot_pos = (robot_pose[0], robot_pose[1])
-        heading_rad = math.radians(robot_pose[2])
+        # Note: robot_pose[2] has +180° offset from vision.py, so we subtract it back
+        # to get the actual forward direction for correct angle error calculation
+        heading_rad = math.radians(robot_pose[2]) - math.pi
         
         # Target is the next waypoint to navigate to
         # path[0] is typically the start position, so we align to path[1] initially
@@ -95,7 +97,7 @@ class LocalNavigator:
         print(f"[Initial Align] Heading: {math.degrees(heading_rad):.1f}°, Target angle: {math.degrees(target_angle):.1f}°")
         print(f"[Initial Align] Angle error: {math.degrees(angle_error):.1f}°")
         
-        # If nearly aligned (within 5 degrees) → stop & finish
+        # If nearly aligned (within 15 degrees) → stop & finish
         if abs(angle_error) < math.radians(15):
             await self.stop_motors(node)
             print("[Initial Align] Alignment complete.")
@@ -105,9 +107,9 @@ class LocalNavigator:
         TURN_SPEED = 20
 
         # When error is near ±180°, the sign can flip due to noise causing oscillation.
-        # Fix: when error magnitude > 90°, always turn in one direction (e.g., right/clockwise)
-        if abs(angle_error) > math.radians(90):
-            # Large error - always turn right (clockwise) to avoid oscillation
+        # Fix: when error magnitude > 160°, always turn in one direction to avoid oscillation
+        if abs(angle_error) > math.radians(160):
+            # Very large error (near 180°) - always turn right to avoid oscillation
             await self.set_motors(node, TURN_SPEED, -TURN_SPEED)
         elif angle_error > 0:
             # Turn left (counter-clockwise)
@@ -282,7 +284,8 @@ class LocalNavigator:
 
 
         robot_pos = (robot_pose[0], robot_pose[1])
-        heading_rad = math.radians(robot_pose[2])
+        # Note: robot_pose[2] has +180° offset from vision.py, so we subtract it back
+        heading_rad = math.radians(robot_pose[2]) - math.pi
         
         # Check if goal reached
         if self.is_goal_reached(robot_pos, goal_pos):
