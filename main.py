@@ -146,23 +146,23 @@ class Main:
                 print("Node verrouillé, robot prêt à repartir.")
             except Exception as e:
                 print(f"Impossible de verrouiller le node : {e}")
-                    print('calcul si goal reached')
-                    # Calcul distance au goal
-                    dx = self.goal_coord[0] - self.robot_coord[0]
-                    dy = self.goal_coord[1] - self.robot_coord[1]
-                    dist_to_goal = (dx**2 + dy**2)**0.5
+                
+            # Calcul distance au goal
+            dx = self.goal_coord[0] - self.robot_coord[0]
+            dy = self.goal_coord[1] - self.robot_coord[1]
+            dist_to_goal = (dx**2 + dy**2)**0.5
 
-                    print('dist to goal', dist_to_goal)
-                    print('vecteur_a suivre', self.path[i])
+            print('dist to goal', dist_to_goal)
+            print('vecteur_a suivre', self.path[i])
 
-                    if dist_to_goal < 100:  # seuil de 50 mm
-                        # Arrête les moteurs et reste bloqué ici
-                        await self.node.set_variables({
-                            "motor.left.target": [0],
-                            "motor.right.target": [0]
-                        })
-                        print("Objectif atteint ! Vitesse à 0.")
-                        break
+            if dist_to_goal < 100:  # seuil de 50 mm
+                # Arrête les moteurs et reste bloqué ici
+                await self.node.set_variables({
+                    "motor.left.target": [0],
+                    "motor.right.target": [0]
+                })
+                print("Objectif atteint ! Vitesse à 0.")
+                break
                 
             print('debut checkpoint change?')
             # distance between checkpoint and robot
