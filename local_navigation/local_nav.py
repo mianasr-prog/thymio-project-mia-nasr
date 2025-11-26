@@ -67,40 +67,40 @@ class LocalNavigator:
         return dist < self.goal_threshold
     
     async def initial_align(self, node, robot_pose, path):
-    """Rotate robot until aligned with the first waypoint."""
-    if not path:
-        return True  # nothing to align to
+        """Rotate robot until aligned with the first waypoint."""
+        if not path:
+            return True  # nothing to align to
 
-    robot_pos = (robot_pose[0], robot_pose[1])
-    heading_rad = math.radians(robot_pose[2])
+        robot_pos = (robot_pose[0], robot_pose[1])
+        heading_rad = math.radians(robot_pose[2])
 
-    # First waypoint
-    target = path[0]
+        # First waypoint
+        target = path[0]
 
-    # Compute angle to WP
-    dx = target[0] - robot_pos[0]
-    dy = target[1] - robot_pos[1]
-    target_angle = math.atan2(dy, dx)
+        # Compute angle to WP
+        dx = target[0] - robot_pos[0]
+        dy = target[1] - robot_pos[1]
+        target_angle = math.atan2(dy, dx)
 
-    # Angular error normalized [-pi, pi]
-    angle_error = (target_angle - heading_rad + math.pi) % (2*math.pi) - math.pi
+        # Angular error normalized [-pi, pi]
+        angle_error = (target_angle - heading_rad + math.pi) % (2*math.pi) - math.pi
 
-    print(f"[Initial Align] Angle error: {math.degrees(angle_error):.1f}°")
+        print(f"[Initial Align] Angle error: {math.degrees(angle_error):.1f}°")
 
-    # If nearly aligned → stop & finish
-    if abs(angle_error) < math.radians(5):
-        await self.stop_motors(node)
-        print("[Initial Align] Alignment complete.")
-        return True
+        # If nearly aligned → stop & finish
+        if abs(angle_error) < math.radians(5):
+            await self.stop_motors(node)
+            print("[Initial Align] Alignment complete.")
+            return True
 
-    # Otherwise turn in place
-    TURN_SPEED = 60
-    if angle_error > 0:
-        await self.set_motors(node, -TURN_SPEED, TURN_SPEED)
-    else:
-        await self.set_motors(node, TURN_SPEED, -TURN_SPEED)
+        # Otherwise turn in place
+        TURN_SPEED = 60
+        if angle_error > 0:
+            await self.set_motors(node, -TURN_SPEED, TURN_SPEED)
+        else:
+            await self.set_motors(node, TURN_SPEED, -TURN_SPEED)
 
-    return False
+        return False
 
     # ---------------------------------------------------------
     # ROBOT STATE CHECKS
