@@ -134,7 +134,10 @@ class LocalNavigator:
         Check if robot is lifted (all ground sensors read very low values).
         Returns True if robot is lifted.
         """
-        await node.wait_for_variables({"prox.ground.reflected"})
+        # Force refresh of variables
+        node.send_get_variables()
+        await asyncio.sleep(0.05)  # Small delay to get fresh data
+        
         ground_sensors = list(node.v.prox.ground.reflected)
         # Robot is lifted if ALL ground sensors read below threshold
         # On ground: ~900+, lifted: near 0
@@ -167,20 +170,23 @@ class LocalNavigator:
         print("Robot lifted! Motors stopped. Waiting to be placed back...")
         
         # Wait until robot is placed back down
-        # Keep node locked so we can read sensors
-        GROUNDED_THRESHOLD = 100  # On ground: ~900+, if ANY sensor > 100, robot is on ground
+        # Use the same check_robot_lifted function that correctly detects lift
         while is_lifted:
             # Keep vision display alive while waiting
             if vision is not None:
                 vision.update()
             
             await asyncio.sleep(0.5)
-            await node.wait_for_variables({"prox.ground.reflected"})
-            ground_sensors = list(node.v.prox.ground.reflected)
-            # Robot is back on ground if ANY sensor reads above threshold
-            is_grounded = any(gs >= GROUNDED_THRESHOLD for gs in ground_sensors)
-            is_lifted = not is_grounded
-            print(f"[Waiting] Ground sensors: {ground_sensors} - {'Still lifted' if is_lifted else 'Back on ground!'}")
+            
+            # Use exact same function that works for lift detection
+            is_lifted = await self.check_robot_lifted(node)
+            
+            if not is_lifted:
+                print("[Waiting] Back on ground!")
+            else:
+                # Print sensor values for debugging (read them again since check_robot_lifted already refreshed)
+                ground_sensors = list(node.v.prox.ground.reflected)
+                print(f"[Waiting] Ground sensors: {ground_sensors} - Still lifted")
         
         print("Robot back on ground! Recomputing path...")
         
