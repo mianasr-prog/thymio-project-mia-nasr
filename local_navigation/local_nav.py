@@ -131,12 +131,17 @@ class LocalNavigator:
     # ---------------------------------------------------------
     async def check_robot_lifted(self, node):
         """
-        Check if robot is lifted (all ground sensors read 0).
+        Check if robot is lifted (all ground sensors read very low values).
         Returns True if robot is lifted.
         """
         await node.wait_for_variables({"prox.ground.delta"})
-        ground_sensors = node.v.prox.ground.delta
-        return all(gs == 0 for gs in ground_sensors)
+        ground_sensors = list(node.v.prox.ground.delta)
+        # Robot is lifted if ALL ground sensors read below threshold (typically 0 when lifted)
+        LIFTED_THRESHOLD = 100  # Sensors read ~0 when lifted, higher values on ground
+        is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
+        if is_lifted:
+            print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
+        return is_lifted
 
     async def wait_until_grounded(self, node, vision=None):
         """
@@ -162,6 +167,7 @@ class LocalNavigator:
         
         # Wait until robot is placed back down
         # Keep node locked so we can read sensors
+        LIFTED_THRESHOLD = 100
         while is_lifted:
             # Keep vision display alive while waiting
             if vision is not None:
@@ -169,8 +175,9 @@ class LocalNavigator:
             
             await asyncio.sleep(0.5)
             await node.wait_for_variables({"prox.ground.delta"})
-            ground_sensors = node.v.prox.ground.delta
-            is_lifted = all(gs == 0 for gs in ground_sensors)
+            ground_sensors = list(node.v.prox.ground.delta)
+            is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
+            print(f"[Waiting] Ground sensors: {ground_sensors} - {'Still lifted' if is_lifted else 'Back on ground!'}")
         
         print("Robot back on ground! Recomputing path...")
         
