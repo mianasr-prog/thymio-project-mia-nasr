@@ -154,7 +154,7 @@ class PathPlanner:
             # Interactive update
             plt.ion()
             plt.show(block=False)
-            plt.pause(100)
+            plt.pause(0.01)
             return None
 
 
