@@ -71,7 +71,7 @@ class EKFTest:
         )
 
         self.graph, self.edges = self.planner.build_visibility()
-        self.path = self.planner.astar(self.graph)
+        self.path = self.planner.astar(self.graph,self.edges)
         print(f"[INIT] Chemin global : {len(self.path)} waypoints")
 
         self.planner.draw(self.edges, self.path)
@@ -189,7 +189,7 @@ class EKFTest:
                 self.vision.set_current_waypoint(self.local_nav.current_waypoint_idx)
 
                 # Vérifier si robot soulevé
-                await self.local_nav.wait_until_grounded(self.node, vision=self.vision)
+                await self.local_nav.wait_until_grounded(self.node, self.client,vision=self.vision)
 
                 # Une étape de navigation (le robot AVANCE vraiment)
                 status = await self.local_nav.navigate_step(

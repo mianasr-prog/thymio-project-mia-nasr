@@ -5,6 +5,9 @@ from global_navigation.visibility_graph import PathPlanner
 from local_navigation.local_nav import LocalNavigator
 from tdmclient import ClientAsync
 
+import numpy as np
+import matplotlib.pyplot as plt
+
 import asyncio
 import time
 import math
@@ -90,6 +93,9 @@ class Main:
 
         # For dt computation
         self.last_time = time.time()
+
+        self.cam_traj = []
+        self.ekf_traj = []
 
     async def connect_robot(self):
         """Connect to robot via TDMclient."""
@@ -216,6 +222,11 @@ class Main:
                     self.vision.set_global_path(self.path)
 
                 # One navigation step
+
+                if cam_pose_raw is not None:
+                    self.cam_traj.append((x_cam, y_cam))   # mm
+                self.ekf_traj.append((x_est, y_est))       # mm
+
                 status = await self.local_nav.navigate_step(
                     self.node,
                     self.robot_coord,
@@ -228,14 +239,51 @@ class Main:
                     break
 
                 await asyncio.sleep(0.1)  # 100ms update rate
-        
+
+
         except KeyboardInterrupt:
             print("\nCtrl+C pressed!")
         finally:
             await self.cleanup()
+        
 
+        #SAVE AND PLOT ------------------
+    def save_and_plot(self):
+
+        cam_arr = np.array(self.cam_traj)
+        ekf_arr = np.array(self.ekf_traj)
+
+        # Save to NPZ
+        np.savez("traj_test_ekf.npz", cam=cam_arr, ekf=ekf_arr)
+        print("[TEST] Trajectoires sauvegardées dans traj_test_ekf.npz")
+
+        # Reload for plotting (optional but OK)
+        data = np.load("traj_test_ekf.npz")
+        cam = data["cam"]
+        ekf = data["ekf"]
+
+        # PLOT
+        plt.figure()
+        if cam.size > 0:
+            plt.plot(cam[:, 0], cam[:, 1], "--", label="Caméra (sans filtre)")
+
+        if ekf.size > 0:
+            plt.plot(ekf[:, 0], ekf[:, 1], label="EKF (filtré)")
+
+        plt.xlabel("x [mm]")
+        plt.ylabel("y [mm]")
+        plt.title("Trajectoire caméra vs EKF")
+        plt.legend()
+        plt.axis("equal")
+        plt.grid(True)
+        plt.show()
+        
+        
 
 if __name__ == "__main__":
     app = Main()
     print("Initialization complete")
     asyncio.run(app.run())
+    app.save_and_plot()
+
+
