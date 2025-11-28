@@ -164,8 +164,42 @@ class Main:
             # Visualization of current waypoint
             self.vision.set_current_waypoint(self.local_nav.current_waypoint_idx)
 
-            # Check if robot is lifted
-            await self.local_nav.wait_until_grounded(self.node, vision=self.vision)
+            # Check if robot is lifted - if so, recompute path when placed back
+            was_lifted = await self.local_nav.wait_until_grounded(self.node, self.client, self.vision)
+            
+            if was_lifted:
+                # Robot was moved - wait for stabilization before recomputing path
+                print("Waiting 2 seconds for robot to stabilize...")
+                for _ in range(20):  # 20 x 0.1s = 2 seconds
+                    self.vision.update()  # Keep display alive
+                    await self.client.sleep(0.1)  # Use client.sleep to keep processing messages
+                
+                # Recompute path from new position
+                self.vision.update()
+                self.robot_coord = self.vision.robot_pose
+                
+                if not self.robot_coord:
+                    print("Cannot detect robot after placement, waiting...")
+                    await asyncio.sleep(0.1)
+                    continue
+                
+                print(f"Recomputing path from new position: {self.robot_coord}")
+                
+                # Recompute path from current position to goal
+                self.planner = PathPlanner(
+                    self.obstacles_coord,
+                    (self.robot_coord[0], self.robot_coord[1]),
+                    self.goal_coord,
+                    self.robot_coord[2],
+                    self.world_points,
+                    robot_radius=220
+                )
+                self.graph, self.edges = self.planner.build_visibility()
+                self.path = self.planner.astar(self.graph, self.edges)
+                print(f"New path computed: {len(self.path)} waypoints")
+                
+                self.planner.draw(self.edges, self.path)
+                self.vision.set_global_path(self.path)
 
             # One navigation step
             status = await self.local_nav.navigate_step(

@@ -5,7 +5,7 @@ import asyncio
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=130, obst_gain=[6, 4, -2, -6, -8], k_angle=10):
+    def __init__(self, v_nominal=10, obst_gain=[6, 4, -2, -6, -8], k_angle=20):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
@@ -14,8 +14,8 @@ class LocalNavigator:
         
         # Navigation state
         self.current_waypoint_idx = 0
-        self.waypoint_threshold = 60  # mm - distance to consider waypoint reached
-        self.goal_threshold = 100     # mm - distance to consider goal reached
+        self.waypoint_threshold = 80  # mm - distance to consider waypoint reached
+        self.goal_threshold = 70     # mm - distance to consider goal reached
 
     # ---------------------------------------------------------
     # DISTANCE & GEOMETRY
@@ -106,7 +106,7 @@ class LocalNavigator:
             return True
 
         # Otherwise turn in place
-        TURN_SPEED = 80
+        TURN_SPEED = 120
 
         # Commit to a turn direction and stick with it to avoid oscillation
         # Only choose direction on first iteration, then keep it until aligned
@@ -129,76 +129,79 @@ class LocalNavigator:
     # ---------------------------------------------------------
     # ROBOT STATE CHECKS
     # ---------------------------------------------------------
-    async def check_robot_lifted(self, node):
-        """Check if robot is lifted."""
-
-        await node.wait_for_variables({"prox.ground.reflected"})
-        
-        
-        # Forcer la lecture des 2 capteurs
-        ground_sensors = [int(val) for val in node.v.prox.ground.reflected[:2]]
-
-        
-        LIFTED_THRESHOLD = 10
-        is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
-        
-        if is_lifted:
-            print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
-        else:
-            print(f"[Lift Check] Ground sensors: {ground_sensors} - ON GROUND")
-        
-        return is_lifted
-
-
-    async def wait_until_grounded(self, node, vision=None):
+    async def check_robot_lifted(self, node, client):
         """
-        Block until robot is placed back on ground.
-        Stops motors while lifted, keeps node locked to monitor sensors.
+        Check if robot is lifted (all ground sensors read very low values).
+        Returns True if robot is lifted.
         
         Args:
             node: Thymio node
+            client: TDMClient - needed to process messages and refresh sensor values
+        """
+        # Use client.sleep() to process incoming messages and refresh variable values
+        # asyncio.sleep() does NOT process TDMClient messages!
+        await client.sleep(0.05)
+        
+        ground_sensors = list(node.v.prox.ground.reflected[:2])
+        # Robot is lifted if ALL ground sensors read below threshold
+        # On ground: ~900+, lifted: near 0
+        LIFTED_THRESHOLD = 100
+        is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
+        if is_lifted:
+            print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
+        return is_lifted
+
+    async def wait_until_grounded(self, node, client, vision=None):
+        """
+        Stop robot when lifted, show blue LED, wait for hand in front of center sensor to resume.
+        
+        Args:
+            node: Thymio node
+            client: TDMClient - needed to process messages and refresh sensor values
             vision: Optional Vision object to keep display alive while waiting
         
         Returns:
             True if robot was lifted and placed back (path needs recomputation),
             False if robot was never lifted.
         """
-        is_lifted = await self.check_robot_lifted(node)
+        is_lifted = await self.check_robot_lifted(node, client)
         
         if not is_lifted:
-            return False  # Robot is on ground, nothing to do
-        
-        # Robot is lifted - stop motors
+            return False  # Robot on ground, nothing to do
+
+        # Stop motors
         await self.stop_motors(node)
-        print("Robot lifted! Motors stopped. Waiting to be placed back...")
-        
-        # Wait until robot is placed back down
-        # Use the same check_robot_lifted function that correctly detects lift
-        while is_lifted:
+        print(f"Robot lifted! Waiting for hand gesture to resume...")
+
+        # Set LED to blue to signal lifted state
+        await node.set_variables({"leds.top": [0, 0, 255]})
+
+        # Wait for hand in front of center sensor to resume
+        while True:
             # Keep vision display alive while waiting
             if vision is not None:
                 vision.update()
             
-            await asyncio.sleep(0.5)
-            
-            # Use exact same function that works for lift detection
-            is_lifted = await self.check_robot_lifted(node)
-            
-            if not is_lifted:
-                print("[Waiting] Back on ground!")
-            else:
-                # Print sensor values for debugging (read them again since check_robot_lifted already refreshed)
-                ground_sensors = list(node.v.prox.ground.reflected)
-                print(f"[Waiting] Ground sensors: {ground_sensors} - Still lifted")
+            # Use client.sleep() to process TDMClient messages and refresh sensor values
+            await client.sleep(0.1) #REFRESH
         
-        print("Robot back on ground! Recomputing path...")
-        
-        # Reset alignment flag so robot realigns to new path
+
+            ground_sensors = list(node.v.prox.ground.reflected[:2])
+            
+            # Center sensor strongly activated = hand in front
+            if ground_sensors[0] > 5 or ground_sensors[1] > 5:
+                print("Ground detected. Resuming Navigation...")
+                break
+
+        # Turn off LED
+        await node.set_variables({"leds.top": [0, 0, 0]})
+
+        # Reset navigation flags
         self.initial_alignment_done = False
         self.current_waypoint_idx = 0
-        self.committed_turn_direction = None  # Reset turn direction for new alignment
-        
-        return True  # Signal that path needs to be recomputed
+        self.committed_turn_direction = None
+
+        return True
 
     # ---------------------------------------------------------
     # MOTOR CONTROL
@@ -252,17 +255,17 @@ class LocalNavigator:
             speed_left += self.obst_gain[i] * obs[i] // 50
             speed_right += self.obst_gain[i] * obs[4 - i] //50
 
-        BOOST = 20   # tu peux ajuster la valeur selon ce qui marche bien
+        BOOST = 70   # tu peux ajuster la valeur selon ce qui marche bien
 
         # Sensor 0 → côté GAUCHE → boost moteur gauche
-        if obs[0] > 1500:
+        if obs[0] > 500:
             speed_left += BOOST
             speed_right += BOOST/(1.5)
 
             print(f"BOOST LEFT +{BOOST} (sensor 0 = {obs[0]})")
 
         # Sensor 4 → côté DROIT → boost moteur droit
-        if obs[4] > 1500:
+        if obs[4] > 500:
             speed_right += BOOST
             speed_left += BOOST/(1.5)
             print(f"BOOST RIGHT +{BOOST} (sensor 4 = {obs[4]})")
