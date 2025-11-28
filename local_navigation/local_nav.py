@@ -100,7 +100,7 @@ class LocalNavigator:
         
         # If nearly aligned (within 15 degrees) → stop & finish
         if abs(angle_error) < math.radians(15):
-            await self.stop_motors(node)
+            await self.set_motors(node, 0,0)
             self.committed_turn_direction = None  # Reset for next alignment
             print("[Initial Align] Alignment complete.")
             return True
@@ -170,7 +170,7 @@ class LocalNavigator:
             return False  # Robot on ground, nothing to do
 
         # Stop motors
-        await self.stop_motors(node)
+        await self.set_motors(node,0,0)
         print(f"Robot lifted!")
 
         # Wait for hand in front of center sensor to resume
@@ -200,12 +200,6 @@ class LocalNavigator:
     # ---------------------------------------------------------
     # MOTOR CONTROL
     # ---------------------------------------------------------
-    async def stop_motors(self, node):
-        """Stop both motors."""
-        await node.set_variables({
-            "motor.left.target": [0],
-            "motor.right.target": [0]
-        })
 
     async def set_motors(self, node, speed_left, speed_right):
         """Set motor speeds."""
@@ -302,7 +296,7 @@ class LocalNavigator:
         
         # Check if goal reached
         if self.is_goal_reached(robot_pos, goal_pos):
-            await self.stop_motors(node)
+            await self.set_motors(node,0,0)
             print("Goal reached!")
             return 'goal_reached'
         
