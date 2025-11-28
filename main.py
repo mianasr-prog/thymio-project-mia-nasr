@@ -65,7 +65,7 @@ class Main:
         )
 
         self.graph, self.edges = self.planner.build_visibility()
-        self.path = self.planner.astar(self.graph)
+        self.path = self.planner.astar(self.graph,self.edges)
         print(f"Path computed: {len(self.path)} waypoints")
 
         self.planner.draw(self.edges, self.path)

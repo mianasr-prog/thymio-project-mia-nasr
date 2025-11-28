@@ -14,7 +14,7 @@ class Vision:
         self.detector = cv2.aruco.ArucoDetector(aruco_dict, params)
 
         # Initialize camera
-        self.cap = cv2.VideoCapture(1)
+        self.cap = cv2.VideoCapture(0)
         if not self.cap.isOpened():
             raise RuntimeError("Cannot open camera")
 
