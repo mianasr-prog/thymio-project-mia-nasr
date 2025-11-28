@@ -130,21 +130,25 @@ class LocalNavigator:
     # ROBOT STATE CHECKS
     # ---------------------------------------------------------
     async def check_robot_lifted(self, node):
-        """
-        Check if robot is lifted (all ground sensors read very low values).
-        Returns True if robot is lifted.
-        """
-        # Wait for fresh variable values
+        """Check if robot is lifted."""
+
         await node.wait_for_variables({"prox.ground.reflected"})
         
-        ground_sensors = node.v.prox.ground.reflected[:2]
-        # Robot is lifted if ALL ground sensors read below threshold
-        # On ground: ~900+, lifted: near 0
-        LIFTED_THRESHOLD = 3
+        
+        # Forcer la lecture des 2 capteurs
+        ground_sensors = [int(val) for val in node.v.prox.ground.reflected[:2]]
+
+        
+        LIFTED_THRESHOLD = 10
         is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
+        
         if is_lifted:
             print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
+        else:
+            print(f"[Lift Check] Ground sensors: {ground_sensors} - ON GROUND")
+        
         return is_lifted
+
 
     async def wait_until_grounded(self, node, vision=None):
         """
