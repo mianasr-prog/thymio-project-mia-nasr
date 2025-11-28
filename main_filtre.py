@@ -77,7 +77,7 @@ class MainFiltre:
             return False
 
         await self.node.wait_for_variables({"motor.left.speed", "motor.right.speed"})
-        await self.node.wait_for_variables({"prox.ground.delta"})
+        await self.node.wait_for_variables({"prox.ground.reflected"})
         return True
 
 
