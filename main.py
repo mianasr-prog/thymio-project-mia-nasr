@@ -117,8 +117,9 @@ class Main:
         print("\nCleaning up...")
         try:
             if hasattr(self, 'node') and self.node:
-                await self.local_nav.set_motors(self.node,0,0)
-                print("Motors stopped.")
+                if hasattr(self, 'local_nav'):
+                    await self.local_nav.set_motors(self.node, 0, 0)
+                    print("Motors stopped.")
                 await self.node.unlock()
                 print("Node unlocked.")
         except Exception as e:
