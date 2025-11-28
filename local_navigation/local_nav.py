@@ -129,15 +129,18 @@ class LocalNavigator:
     # ---------------------------------------------------------
     # ROBOT STATE CHECKS
     # ---------------------------------------------------------
-    async def check_robot_lifted(self, node):
+    async def check_robot_lifted(self, node, client):
         """
         Check if robot is lifted (all ground sensors read very low values).
         Returns True if robot is lifted.
+        
+        Args:
+            node: Thymio node
+            client: TDMClient - needed to process messages and refresh sensor values
         """
-        # Force a fresh read of sensor values by waiting for variable update
-        # Use a small sleep to allow the event loop to process incoming messages
-        await asyncio.sleep(0.01)
-        await node.wait_for_variables({"prox.ground.reflected"})
+        # Use client.sleep() to process incoming messages and refresh variable values
+        # asyncio.sleep() does NOT process TDMClient messages!
+        await client.sleep(0.05)
         
         ground_sensors = list(node.v.prox.ground.reflected[:2])
         # Robot is lifted if ALL ground sensors read below threshold
@@ -148,46 +151,52 @@ class LocalNavigator:
             print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
         return is_lifted
 
-    async def wait_until_grounded(self, node, vision=None):
+    async def wait_until_grounded(self, node, client, vision=None):
         """
-        Simple mode: stop robot when lifted, wait 15s, then resume.
+        Stop robot when lifted, show blue LED, wait for hand in front of center sensor to resume.
+        
+        Args:
+            node: Thymio node
+            client: TDMClient - needed to process messages and refresh sensor values
+            vision: Optional Vision object to keep display alive while waiting
+        
+        Returns:
+            True if robot was lifted and placed back (path needs recomputation),
+            False if robot was never lifted.
         """
-        # Check if lifted
-        await node.wait_for_variables({"prox.ground.reflected"})
-        ground_sensors = list(node.v.prox.ground.reflected[:2])
-        LIFTED_THRESHOLD = 100
-        is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
-
+        is_lifted = await self.check_robot_lifted(node, client)
+        
         if not is_lifted:
-            return False  # Robot on ground, rien à faire
+            return False  # Robot on ground, nothing to do
 
         # Stop motors
         await self.stop_motors(node)
-        print(f"Robot lifted! Sensors: {ground_sensors} - waiting 15s...")
+        print(f"Robot lifted! Waiting for hand gesture to resume...")
 
-        # Optionnel: mettre LED en bleu ou autre signal
+        # Set LED to blue to signal lifted state
         await node.set_variables({"leds.top": [0, 0, 255]})
 
-        # Boucle d'attente du bouton central
-        await node.wait_for_variables({"prox.horizontal"})
-        obs = node.v.prox.horizontal[:5]
-
-         # Boucle d'attente du capteur central
+        # Wait for hand in front of center sensor to resume
         while True:
-            await node.wait_for_variables({"prox.horizontal"})
-            await asyncio.sleep(0.01)  # laisser passer la mise à jour
-            obs = node.v.prox.horizontal[:5]  # capteurs horizontaux 0..4
-            print(obs[2])
-            if obs[2] > 3500:  # capteur central fortement activé → main devant
+            # Keep vision display alive while waiting
+            if vision is not None:
+                vision.update()
+            
+            # Use client.sleep() to process TDMClient messages and refresh sensor values
+            await client.sleep(0.1)
+            
+            obs = list(node.v.prox.horizontal[:5])
+            print(f"[Waiting] Center sensor: {obs[2]}")
+            
+            # Center sensor strongly activated = hand in front
+            if obs[2] > 3500:
+                print("Hand detected, resuming navigation...")
                 break
-            await asyncio.sleep(0.01)  # éviter de saturer la boucle
 
-        # Bouton pressé → reprise
-        print("Button pressed, resuming navigation...")
+        # Turn off LED
+        await node.set_variables({"leds.top": [0, 0, 0]})
 
-        await node.set_variables({"leds.top": [0, 0, 0]})  # LED off
-
-        # Reset navigation flags si nécessaire
+        # Reset navigation flags
         self.initial_alignment_done = False
         self.current_waypoint_idx = 0
         self.committed_turn_direction = None
