@@ -171,10 +171,7 @@ class LocalNavigator:
 
         # Stop motors
         await self.stop_motors(node)
-        print(f"Robot lifted! Waiting for hand gesture to resume...")
-
-        # Set LED to blue to signal lifted state
-        await node.set_variables({"leds.top": [0, 0, 255]})
+        print(f"Robot lifted!")
 
         # Wait for hand in front of center sensor to resume
         while True:
@@ -192,9 +189,6 @@ class LocalNavigator:
             if ground_sensors[0] > 5 or ground_sensors[1] > 5:
                 print("Ground detected. Resuming Navigation...")
                 break
-
-        # Turn off LED
-        await node.set_variables({"leds.top": [0, 0, 0]})
 
         # Reset navigation flags
         self.initial_alignment_done = False
