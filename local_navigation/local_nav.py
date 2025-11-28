@@ -14,7 +14,7 @@ class LocalNavigator:
         
         # Navigation state
         self.current_waypoint_idx = 0
-        self.waypoint_threshold = 80  # mm - distance to consider waypoint reached
+        self.waypoint_threshold = 120  # mm - distance to consider waypoint reached
         self.goal_threshold = 70     # mm - distance to consider goal reached
 
     # ---------------------------------------------------------
@@ -243,19 +243,19 @@ class LocalNavigator:
             speed_left += self.obst_gain[i] * obs[i] // 50
             speed_right += self.obst_gain[i] * obs[4 - i] //50
 
-        BOOST = 70   # tu peux ajuster la valeur selon ce qui marche bien
+        BOOST = 100   # tu peux ajuster la valeur selon ce qui marche bien
 
         # Sensor 0 → côté GAUCHE → boost moteur gauche
-        if obs[0] > 500:
+        if obs[0] > 1000:
             speed_left += BOOST
-            speed_right += BOOST/(1.5)
+            speed_right += BOOST/(2)
 
             print(f"BOOST LEFT +{BOOST} (sensor 0 = {obs[0]})")
 
         # Sensor 4 → côté DROIT → boost moteur droit
         if obs[4] > 500:
             speed_right += BOOST
-            speed_left += BOOST/(1.5)
+            speed_left += BOOST/(2)
             print(f"BOOST RIGHT +{BOOST} (sensor 4 = {obs[4]})")
 
         # Clamp speeds to valid range
