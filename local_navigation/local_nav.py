@@ -175,7 +175,9 @@ class LocalNavigator:
          # Boucle d'attente du capteur central
         while True:
             await node.wait_for_variables({"prox.horizontal"})
+            await asyncio.sleep(0.01)  # laisser passer la mise à jour
             obs = node.v.prox.horizontal[:5]  # capteurs horizontaux 0..4
+            print(obs[2])
             if obs[2] > 3500:  # capteur central fortement activé → main devant
                 break
             await asyncio.sleep(0.01)  # éviter de saturer la boucle
