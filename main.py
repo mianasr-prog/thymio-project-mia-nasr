@@ -108,7 +108,7 @@ class Main:
         # Wait for required variables
         await self.node.wait_for_variables({"prox.horizontal"})
         await self.node.wait_for_variables({"motor.left.speed", "motor.right.speed"})
-        await self.node.wait_for_variables({"prox.ground.delta"})
+        await self.node.wait_for_variables({"prox.ground.reflected"})
 
         return True
 
@@ -117,7 +117,7 @@ class Main:
         print("\nCleaning up...")
         try:
             if hasattr(self, 'node') and self.node:
-                await self.local_nav.stop_motors(self.node)
+                await self.local_nav.set_motors(self.node,0,0)
                 print("Motors stopped.")
                 await self.node.unlock()
                 print("Node unlocked.")
