@@ -134,13 +134,15 @@ class LocalNavigator:
         Check if robot is lifted (all ground sensors read very low values).
         Returns True if robot is lifted.
         """
-        # Wait for fresh variable values
+        # Force a fresh read of sensor values by waiting for variable update
+        # Use a small sleep to allow the event loop to process incoming messages
+        await asyncio.sleep(0.05)
         await node.wait_for_variables({"prox.ground.reflected"})
         
-        ground_sensors = node.v.prox.ground.reflected[:2]
+        ground_sensors = list(node.v.prox.ground.reflected[:2])
         # Robot is lifted if ALL ground sensors read below threshold
         # On ground: ~900+, lifted: near 0
-        LIFTED_THRESHOLD = 3
+        LIFTED_THRESHOLD = 10
         is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
         if is_lifted:
             print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
@@ -169,22 +171,28 @@ class LocalNavigator:
         print("Robot lifted! Motors stopped. Waiting to be placed back...")
         
         # Wait until robot is placed back down
-        # Use the same check_robot_lifted function that correctly detects lift
-        while is_lifted:
+        # Use shorter sleep intervals to allow async event loop to process sensor updates
+        GROUND_THRESHOLD = 10  # Same as in check_robot_lifted
+        
+        while True:
             # Keep vision display alive while waiting
             if vision is not None:
                 vision.update()
             
-            await asyncio.sleep(0.5)
+            # Use shorter sleep to allow message processing (like test_kidnapp.py does)
+            await asyncio.sleep(0.1)
             
-            # Use exact same function that works for lift detection
-            is_lifted = await self.check_robot_lifted(node)
+            # Force fresh read of sensors
+            await node.wait_for_variables({"prox.ground.reflected"})
+            ground_sensors = list(node.v.prox.ground.reflected[:2])
             
-            if not is_lifted:
-                print("[Waiting] Back on ground!")
+            left, right = ground_sensors
+            
+            # Check if back on ground (matching test_kidnapp.py logic)
+            if left > GROUND_THRESHOLD or right > GROUND_THRESHOLD:
+                print(f"[Waiting] Ground sensors: {ground_sensors} - Back on ground!")
+                break
             else:
-                # Print sensor values for debugging (read them again since check_robot_lifted already refreshed)
-                ground_sensors = list(node.v.prox.ground.reflected)
                 print(f"[Waiting] Ground sensors: {ground_sensors} - Still lifted")
         
         print("Robot back on ground! Recomputing path...")
