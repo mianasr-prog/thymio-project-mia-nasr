@@ -5,7 +5,7 @@ import asyncio
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=130, obst_gain=[6, 4, -2, -6, -8], k_angle=10):
+    def __init__(self, v_nominal=10, obst_gain=[6, 4, -2, -6, -8], k_angle=20):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
@@ -14,8 +14,8 @@ class LocalNavigator:
         
         # Navigation state
         self.current_waypoint_idx = 0
-        self.waypoint_threshold = 60  # mm - distance to consider waypoint reached
-        self.goal_threshold = 100     # mm - distance to consider goal reached
+        self.waypoint_threshold = 80  # mm - distance to consider waypoint reached
+        self.goal_threshold = 70     # mm - distance to consider goal reached
 
     # ---------------------------------------------------------
     # DISTANCE & GEOMETRY
@@ -106,7 +106,7 @@ class LocalNavigator:
             return True
 
         # Otherwise turn in place
-        TURN_SPEED = 80
+        TURN_SPEED = 120
 
         # Commit to a turn direction and stick with it to avoid oscillation
         # Only choose direction on first iteration, then keep it until aligned
@@ -183,14 +183,14 @@ class LocalNavigator:
                 vision.update()
             
             # Use client.sleep() to process TDMClient messages and refresh sensor values
-            await client.sleep(0.1)
-            
-            obs = list(node.v.prox.horizontal[:5])
-            print(f"[Waiting] Center sensor: {obs[2]}")
+            await client.sleep(0.1) #REFRESH
+        
+
+            ground_sensors = list(node.v.prox.ground.reflected[:2])
             
             # Center sensor strongly activated = hand in front
-            if obs[2] > 3500:
-                print("Hand detected, resuming navigation...")
+            if ground_sensors[0] > 5 or ground_sensors[1] > 5:
+                print("Ground detected. Resuming Navigation...")
                 break
 
         # Turn off LED
@@ -255,17 +255,17 @@ class LocalNavigator:
             speed_left += self.obst_gain[i] * obs[i] // 50
             speed_right += self.obst_gain[i] * obs[4 - i] //50
 
-        BOOST = 20   # tu peux ajuster la valeur selon ce qui marche bien
+        BOOST = 70   # tu peux ajuster la valeur selon ce qui marche bien
 
         # Sensor 0 → côté GAUCHE → boost moteur gauche
-        if obs[0] > 1500:
+        if obs[0] > 500:
             speed_left += BOOST
             speed_right += BOOST/(1.5)
 
             print(f"BOOST LEFT +{BOOST} (sensor 0 = {obs[0]})")
 
         # Sensor 4 → côté DROIT → boost moteur droit
-        if obs[4] > 1500:
+        if obs[4] > 500:
             speed_right += BOOST
             speed_left += BOOST/(1.5)
             print(f"BOOST RIGHT +{BOOST} (sensor 4 = {obs[4]})")
