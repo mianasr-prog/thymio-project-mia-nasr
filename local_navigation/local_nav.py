@@ -136,13 +136,13 @@ class LocalNavigator:
         """
         # Force a fresh read of sensor values by waiting for variable update
         # Use a small sleep to allow the event loop to process incoming messages
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.01)
         await node.wait_for_variables({"prox.ground.reflected"})
         
         ground_sensors = list(node.v.prox.ground.reflected[:2])
         # Robot is lifted if ALL ground sensors read below threshold
         # On ground: ~900+, lifted: near 0
-        LIFTED_THRESHOLD = 10
+        LIFTED_THRESHOLD = 100
         is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
         if is_lifted:
             print(f"[Lift Check] Ground sensors: {ground_sensors} - LIFTED")
@@ -150,59 +150,47 @@ class LocalNavigator:
 
     async def wait_until_grounded(self, node, vision=None):
         """
-        Block until robot is placed back on ground.
-        Stops motors while lifted, keeps node locked to monitor sensors.
-        
-        Args:
-            node: Thymio node
-            vision: Optional Vision object to keep display alive while waiting
-        
-        Returns:
-            True if robot was lifted and placed back (path needs recomputation),
-            False if robot was never lifted.
+        Simple mode: stop robot when lifted, wait 15s, then resume.
         """
-        is_lifted = await self.check_robot_lifted(node)
-        
+        # Check if lifted
+        await node.wait_for_variables({"prox.ground.reflected"})
+        ground_sensors = list(node.v.prox.ground.reflected[:2])
+        LIFTED_THRESHOLD = 100
+        is_lifted = all(gs < LIFTED_THRESHOLD for gs in ground_sensors)
+
         if not is_lifted:
-            return False  # Robot is on ground, nothing to do
-        
-        # Robot is lifted - stop motors
+            return False  # Robot on ground, rien à faire
+
+        # Stop motors
         await self.stop_motors(node)
-        print("Robot lifted! Motors stopped. Waiting to be placed back...")
-        
-        # Wait until robot is placed back down
-        # Use shorter sleep intervals to allow async event loop to process sensor updates
-        GROUND_THRESHOLD = 10  # Same as in check_robot_lifted
-        
+        print(f"Robot lifted! Sensors: {ground_sensors} - waiting 15s...")
+
+        # Optionnel: mettre LED en bleu ou autre signal
+        await node.set_variables({"leds.top": [0, 0, 255]})
+
+        # Boucle d'attente du bouton central
+        await node.wait_for_variables({"prox.horizontal"})
+        obs = node.v.prox.horizontal[:5]
+
+         # Boucle d'attente du capteur central
         while True:
-            # Keep vision display alive while waiting
-            if vision is not None:
-                vision.update()
-            
-            # Use shorter sleep to allow message processing (like test_kidnapp.py does)
-            await asyncio.sleep(0.1)
-            
-            # Force fresh read of sensors
-            await node.wait_for_variables({"prox.ground.reflected"})
-            ground_sensors = list(node.v.prox.ground.reflected[:2])
-            
-            left, right = ground_sensors
-            
-            # Check if back on ground (matching test_kidnapp.py logic)
-            if left > GROUND_THRESHOLD or right > GROUND_THRESHOLD:
-                print(f"[Waiting] Ground sensors: {ground_sensors} - Back on ground!")
+            await node.wait_for_variables({"prox.horizontal"})
+            obs = node.v.prox.horizontal[:5]  # capteurs horizontaux 0..4
+            if obs[2] > 3500:  # capteur central fortement activé → main devant
                 break
-            else:
-                print(f"[Waiting] Ground sensors: {ground_sensors} - Still lifted")
-        
-        print("Robot back on ground! Recomputing path...")
-        
-        # Reset alignment flag so robot realigns to new path
+            await asyncio.sleep(0.01)  # éviter de saturer la boucle
+
+        # Bouton pressé → reprise
+        print("Button pressed, resuming navigation...")
+
+        await node.set_variables({"leds.top": [0, 0, 0]})  # LED off
+
+        # Reset navigation flags si nécessaire
         self.initial_alignment_done = False
         self.current_waypoint_idx = 0
-        self.committed_turn_direction = None  # Reset turn direction for new alignment
-        
-        return True  # Signal that path needs to be recomputed
+        self.committed_turn_direction = None
+
+        return True
 
     # ---------------------------------------------------------
     # MOTOR CONTROL
