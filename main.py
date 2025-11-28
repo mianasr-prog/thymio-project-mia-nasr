@@ -4,6 +4,9 @@ from local_navigation.local_nav import LocalNavigator
 from tdmclient import ClientAsync
 
 import asyncio
+import time  # [EKF] utilisé pour mesurer le temps entre deux boucles (dt)
+
+from localization_filter import LocalizationFilter  # [EKF] on importe ton filtre de localisation
 
 
 class Main:
@@ -63,6 +66,21 @@ class Main:
         # Initialize local navigator
         self.local_nav = LocalNavigator()
 
+        # ---------------------------
+        # [EKF] Initialisation du filtre de localisation
+        # On utilise la pose initiale venant de la caméra comme état initial du filtre.
+        # axle_length=0.15 : entraxe (distance entre les roues) en mètres.
+        # ---------------------------
+        self.loc_filter = LocalizationFilter(
+            axle_length=0.15,
+            x0=self.robot_coord[0],
+            y0=self.robot_coord[1],
+            theta0=self.robot_coord[2],
+        )
+
+        # [EKF] On mémorise l'instant courant pour calculer dt à chaque itération de la boucle.
+        self.last_time = time.time()
+
     async def connect_robot(self):
         """Connect to robot via TDMclient."""
         print("Connecting to robot...")
@@ -114,6 +132,27 @@ class Main:
                     await asyncio.sleep(0.1)
                     continue
 
+                # [EKF] Calculate dt for the motion model
+                now = time.time()
+                dt = now - self.last_time
+                self.last_time = now
+
+                # [EKF] Read wheel speeds from Thymio (odometry)
+                vL = self.node.v.motor.left.speed
+                vR = self.node.v.motor.right.speed
+
+                # [EKF] Fuse odometry + camera measurement
+                ekf_state = self.loc_filter.step(
+                    vL=vL,
+                    vR=vR,
+                    dt=dt,
+                    camera_pose=self.robot_coord,
+                )
+
+                # [EKF] Extract estimated state and use filtered pose
+                x_est, y_est, theta_est, vx_est, vy_est, w_est = ekf_state
+                self.robot_coord = (x_est, y_est, theta_est)
+
                 # Update visualization
                 self.vision.set_current_waypoint(self.local_nav.current_waypoint_idx)
 
@@ -136,7 +175,16 @@ class Main:
                         await asyncio.sleep(0.1)
                         continue
                     
-                    print(f"Recomputing path from new position: {self.robot_coord}")
+                    print(f"Kidnapping detected! Resetting EKF and recomputing path from: {self.robot_coord}")
+                    
+                    # [EKF] Reset the filter state to match camera-detected position after kidnapping
+                    self.loc_filter = LocalizationFilter(
+                        axle_length=0.15,
+                        x0=self.robot_coord[0],
+                        y0=self.robot_coord[1],
+                        theta0=self.robot_coord[2],
+                    )
+                    self.last_time = time.time()
                     
                     # Recompute path from current position to goal
                     self.planner = PathPlanner(
@@ -154,10 +202,10 @@ class Main:
                     self.planner.draw(self.edges, self.path)
                     self.vision.set_global_path(self.path)
 
-                # Perform one navigation step
+                # Perform one navigation step (using EKF-filtered pose)
                 status = await self.local_nav.navigate_step(
                     self.node,
-                    self.robot_coord,
+                    self.robot_coord,  # [EKF] filtered pose
                     self.path,
                     self.goal_coord
                 )
@@ -178,3 +226,4 @@ if __name__ == "__main__":
     app = Main()
     print("Initialization complete")
     asyncio.run(app.run())
+
