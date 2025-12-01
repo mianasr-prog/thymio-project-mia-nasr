@@ -274,8 +274,10 @@ class Main:
         ax.set_ylabel("y [mm]")
         ax.set_title("Trajectoire caméra vs EKF")
         ax.legend()
-        ax.set_aspect('equal', adjustable='box')
-        ax.invert_yaxis()
+        ax.set_aspect('equal', adjustable='datalim')
+        # Set y-axis with 0 at top (reversed limits)
+        y_min, y_max = ax.get_ylim()
+        ax.set_ylim(max(y_min, y_max), min(y_min, y_max))
         ax.grid(True)
         plt.show()
         
