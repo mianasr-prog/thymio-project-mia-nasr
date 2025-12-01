@@ -5,7 +5,7 @@ import asyncio
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=100, obst_gain=[6, 4, -2, -6, -8], k_angle=5):
+    def __init__(self, v_nominal=100, obst_gain=[8, 6, -2, -6, -8], k_angle=0.01):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
@@ -235,7 +235,8 @@ class LocalNavigator:
 
         # Cubic error for smooth control: small errors → tiny corrections, large errors → strong corrections
         # This gives a smoother trajectory while still correcting larger deviations
-        steering = self.k_angle * (angle_error ** 3)
+
+        steering = self.k_angle * angle_error**3
         # Base speeds with steering
         speed_left = self.v_nominal - steering
         speed_right = self.v_nominal + steering
