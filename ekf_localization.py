@@ -27,29 +27,29 @@ class EKFLocalization:
 
         # Covariance initiale (mm^2, rad^2, (mm/s)^2, (rad/s)^2)
         self.Sigma = np.diag([
-            100.0,                       # x (mm^2)
-            100.0,                       # y
+            20.0,                       # x (mm^2)
+            20.0,                       # y
             (np.deg2rad(10.0))**2,       # theta
-            50.0,                        # vx
-            50.0,                        # vy
+            10.0,                        # vx
+            10.0,                        # vy
             0.1                          # w
         ])
 
         # Bruit de processus Q (tunable)
         self.Q = np.diag([
-            0.7,                          # x
-            0.7,                          # y
+            0.2,                          # x
+            0.2,                          # y
             (np.deg2rad(1.0))**2,         # theta
-            5.0,                          # vx
-            5.0,                          # vy
-            0.05                          # w
+            1.0,                          # vx
+            1.0,                          # vy
+            0.01                          # w
         ])
 
         # Bruit de mesure R (caméra)
         # On suppose env. 5 mm d'incertitude et 3° sur l'angle
         self.R = np.diag([
-            30.0,                         # x (5 mm)^2
-            30.0,                         # y
+            50.0,                         # x (5 mm)^2
+            50.0,                         # y
             (np.deg2rad(3.0))**2          # theta
         ])
 
