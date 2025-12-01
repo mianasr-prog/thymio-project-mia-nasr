@@ -233,20 +233,9 @@ class LocalNavigator:
         # Angular error (normalized to [-pi, pi])
         angle_error = (goal_angle - heading + math.pi) % (2 * math.pi) - math.pi
 
-        # Choix du gain en fonction de l'erreur angulaire
-        angle_error_deg = abs(math.degrees(angle_error))
-
-        print(angle_error_deg)
-
-        if abs(angle_error_deg-180) < 30:
-            # Petite erreur → correction normale
-            gain = self.k_angle
-        else:
-            # Grande erreur → correction beaucoup plus forte
-            gain = self.k_angle ** 3
-
-
-        steering = self.k_angle * angle_error
+        # Cubic error for smooth control: small errors → tiny corrections, large errors → strong corrections
+        # This gives a smoother trajectory while still correcting larger deviations
+        steering = self.k_angle * (angle_error ** 3)
         # Base speeds with steering
         speed_left = self.v_nominal - steering
         speed_right = self.v_nominal + steering

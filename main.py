@@ -283,7 +283,11 @@ class Main:
 if __name__ == "__main__":
     app = Main()
     print("Initialization complete")
-    asyncio.run(app.run())
-    app.save_and_plot()
+    try:
+        asyncio.run(app.run())
+    except KeyboardInterrupt:
+        print("\nInterrupted!")
+    finally:
+        app.save_and_plot()
 
 
