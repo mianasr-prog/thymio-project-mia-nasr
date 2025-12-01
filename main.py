@@ -264,7 +264,7 @@ class Main:
 
         # PLOT
         plt.figure()
-        plt.gca().invert_yaxis()
+        #plt.gca().invert_yaxis()
         if cam.size > 0:
             plt.plot(cam[:, 0], cam[:, 1], "--", label="Caméra (sans filtre)")
 
