@@ -1,19 +1,14 @@
 # local_nav.py
 import math
 import asyncio
-import time
 
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=100, obst_gain=[8, 6, -2, -6, -8], k_p=50, k_d=20):
+    def __init__(self, v_nominal=100, obst_gain=[8, 6, -2, -6, -8], k_angle=5):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
-        
-        # PD controller gains
-        self.k_p = k_p    # Proportional gain
-        self.k_d = k_d    # Derivative gain (dampens oscillations)
-        
+        self.k_angle = k_angle
         self.initial_alignment_done = False
         self.committed_turn_direction = None  # 'left' or 'right' - locks turn direction during alignment
         
@@ -21,10 +16,6 @@ class LocalNavigator:
         self.current_waypoint_idx = 0
         self.waypoint_threshold = 120  # mm - distance to consider waypoint reached
         self.goal_threshold = 70     # mm - distance to consider goal reached
-        
-        # PD controller state
-        self.prev_angle_error = None
-        self.prev_time = None
 
     # ---------------------------------------------------------
     # DISTANCE & GEOMETRY
@@ -47,9 +38,6 @@ class LocalNavigator:
     def reset_waypoints(self):
         """Reset waypoint index to start of path."""
         self.current_waypoint_idx = 0
-        # Reset PD controller state
-        self.prev_angle_error = None
-        self.prev_time = None
 
     def get_current_waypoint(self, path):
         """Get the current target waypoint from the path."""
@@ -206,10 +194,6 @@ class LocalNavigator:
         self.initial_alignment_done = False
         self.current_waypoint_idx = 0
         self.committed_turn_direction = None
-        
-        # Reset PD controller state
-        self.prev_angle_error = None
-        self.prev_time = None
 
         return True
 
@@ -230,7 +214,6 @@ class LocalNavigator:
     async def compute(self, node, goal_vector, heading):
         """
         Compute motor speeds based on goal direction and obstacle avoidance.
-        Uses PD controller for smooth steering without oscillations.
         
         Args:
             node: Thymio node
@@ -250,26 +233,7 @@ class LocalNavigator:
         # Angular error (normalized to [-pi, pi])
         angle_error = (goal_angle - heading + math.pi) % (2 * math.pi) - math.pi
 
-        # --- PD Controller ---
-        current_time = time.time()
-        
-        # Compute derivative term
-        if self.prev_angle_error is not None and self.prev_time is not None:
-            dt = current_time - self.prev_time
-            if dt > 0:
-                # Rate of change of error (how fast the error is changing)
-                error_derivative = (angle_error - self.prev_angle_error) / dt
-            else:
-                error_derivative = 0.0
-        else:
-            error_derivative = 0.0
-        
-        # Store for next iteration
-        self.prev_angle_error = angle_error
-        self.prev_time = current_time
-        
-        # PD steering: P corrects error, D dampens oscillations
-        steering = self.k_p * angle_error + self.k_d * error_derivative
+        steering = self.k_angle * angle_error
         # Base speeds with steering
         speed_left = self.v_nominal - steering
         speed_right = self.v_nominal + steering
