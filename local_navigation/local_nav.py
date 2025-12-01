@@ -5,7 +5,7 @@ import asyncio
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=100, obst_gain=[8, 6, -2, -6, -8], k_angle=5):
+    def __init__(self, v_nominal=130, obst_gain=[8, 6, -2, -6, -8], k_angle=5):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
@@ -120,9 +120,9 @@ class LocalNavigator:
         
         # Execute the committed turn direction
         if self.committed_turn_direction == 'left':
-            await self.set_motors(node, -TURN_SPEED, TURN_SPEED)
-        else:
             await self.set_motors(node, TURN_SPEED, -TURN_SPEED)
+        else:
+            await self.set_motors(node, -TURN_SPEED, TURN_SPEED)
 
         return False
 
@@ -233,7 +233,14 @@ class LocalNavigator:
         # Angular error (normalized to [-pi, pi])
         angle_error = (goal_angle - heading + math.pi) % (2 * math.pi) - math.pi
 
-        steering = self.k_angle * angle_error
+        if abs(math.degrees(angle_error)) < 30:
+            # Petite erreur → correction normale
+            gain = self.k_angle/3
+        else:
+            # Grande erreur → correction beaucoup plus forte
+            gain = self.k_angle*3.1
+
+        steering = gain * angle_error
         # Base speeds with steering
         speed_left = self.v_nominal - steering
         speed_right = self.v_nominal + steering
