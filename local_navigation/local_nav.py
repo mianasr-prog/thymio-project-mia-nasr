@@ -5,7 +5,7 @@ import asyncio
 
 class LocalNavigator:
 
-    def __init__(self, v_nominal=100, obst_gain=[6, 4, -2, -6, -8], k_angle=20):
+    def __init__(self, v_nominal=100, obst_gain=[6, 4, -2, -6, -8], k_angle=5):
         self.v_nominal = v_nominal
         self.obst_gain = obst_gain
         self.k_angle = k_angle
@@ -232,8 +232,21 @@ class LocalNavigator:
 
         # Angular error (normalized to [-pi, pi])
         angle_error = (goal_angle - heading + math.pi) % (2 * math.pi) - math.pi
-        steering = self.k_angle * angle_error
 
+        # Choix du gain en fonction de l'erreur angulaire
+        angle_error_deg = abs(math.degrees(angle_error))
+
+        print(angle_error_deg)
+
+        if abs(angle_error_deg-180) < 30:
+            # Petite erreur → correction normale
+            gain = self.k_angle
+        else:
+            # Grande erreur → correction beaucoup plus forte
+            gain = self.k_angle ** 3
+
+
+        steering = self.k_angle * angle_error
         # Base speeds with steering
         speed_left = self.v_nominal - steering
         speed_right = self.v_nominal + steering
