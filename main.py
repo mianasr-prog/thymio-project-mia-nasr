@@ -263,20 +263,20 @@ class Main:
         ekf = data["ekf"]
 
         # PLOT
-        plt.figure()
+        fig, ax = plt.subplots()
         if cam.size > 0:
-            plt.plot(cam[:, 0], cam[:, 1], "--", label="Caméra (sans filtre)")
+            ax.plot(cam[:, 0], cam[:, 1], "--", label="Caméra (sans filtre)")
 
         if ekf.size > 0:
-            plt.plot(ekf[:, 0], ekf[:, 1], label="EKF (filtré)")
+            ax.plot(ekf[:, 0], ekf[:, 1], label="EKF (filtré)")
 
-        plt.xlabel("x [mm]")
-        plt.ylabel("y [mm]")
-        plt.title("Trajectoire caméra vs EKF")
-        plt.legend()
-        plt.axis("equal")
-        plt.gca().invert_yaxis()
-        plt.grid(True)
+        ax.set_xlabel("x [mm]")
+        ax.set_ylabel("y [mm]")
+        ax.set_title("Trajectoire caméra vs EKF")
+        ax.legend()
+        ax.set_aspect('equal', adjustable='box')
+        ax.invert_yaxis()
+        ax.grid(True)
         plt.show()
         
         
