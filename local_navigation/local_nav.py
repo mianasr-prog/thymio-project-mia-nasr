@@ -247,8 +247,8 @@ class LocalNavigator:
 
         # Obstacle avoidance adjustment
         for i in range(5):
-            speed_left += self.obst_gain[i] * obs[i] // 50
-            speed_right += self.obst_gain[i] * obs[4 - i] //50
+            speed_left += self.obst_gain[i] * obs[i] // 80
+            speed_right += self.obst_gain[i] * obs[4 - i] //80
 
         BOOST = 100   # tu peux ajuster la valeur selon ce qui marche bien
 
