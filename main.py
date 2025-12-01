@@ -262,22 +262,19 @@ class Main:
         cam = data["cam"]
         ekf = data["ekf"]
 
-        # PLOT
+        # PLOT - negate y to have 0,0 at top-left (image coordinate system)
         fig, ax = plt.subplots()
         if cam.size > 0:
-            ax.plot(cam[:, 0], cam[:, 1], "--", label="Caméra (sans filtre)")
+            ax.plot(cam[:, 0], -cam[:, 1], "--", label="Caméra (sans filtre)")
 
         if ekf.size > 0:
-            ax.plot(ekf[:, 0], ekf[:, 1], label="EKF (filtré)")
+            ax.plot(ekf[:, 0], -ekf[:, 1], label="EKF (filtré)")
 
         ax.set_xlabel("x [mm]")
         ax.set_ylabel("y [mm]")
         ax.set_title("Trajectoire caméra vs EKF")
         ax.legend()
-        ax.set_aspect('equal', adjustable='datalim')
-        # Set y-axis with 0 at top (reversed limits)
-        y_min, y_max = ax.get_ylim()
-        ax.set_ylim(max(y_min, y_max), min(y_min, y_max))
+        ax.set_aspect('equal')
         ax.grid(True)
         plt.show()
         
