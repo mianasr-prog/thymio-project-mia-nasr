@@ -275,6 +275,7 @@ class Main:
         plt.title("Trajectoire caméra vs EKF")
         plt.legend()
         plt.axis("equal")
+        plt.gca().invert_yaxis()
         plt.grid(True)
         plt.show()
         
